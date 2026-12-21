@@ -284,7 +284,11 @@ function migrate(c) {
   { let j = JSON.stringify(c); const j0 = j; SWAP.forEach(([a, b]) => { j = j.split(JSON.stringify(a).slice(1, -1)).join(JSON.stringify(b).slice(1, -1)); }); if (j !== j0) { const n = JSON.parse(j); Object.keys(c).forEach(k => delete c[k]); Object.assign(c, n); ch = true; } }
   if (!c.hint) { c.hint = HINT_DEFAULT(); ch = true; }
   if (!c.commonQuiz) { c.commonQuiz = COMMON_QUIZ(); ch = true; }
-  c.themes.forEach(t => { if (!('video' in t)) { t.video = /악녀/.test(t.name) ? 'guide.mp4' : ''; ch = true; } });
+  c.themes.forEach(t => { if (!('video' in t)) { t.video = ''; ch = true; } });
+  if (!c.videoV) {
+    c.themes.forEach(t => { const f = /악녀/.test(t.name) ? 'badgirl.mp4' : /빨간집/.test(t.name) ? 'redhouse.mp4' : /투스타/.test(t.name) ? 'tostar.mp4' : null; if (f && (!t.video || t.video === 'guide.mp4')) t.video = f; });
+    c.videoV = 1; ch = true;
+  }
   return ch;
 }
 const DEFAULT_CONFIG = () => ({
@@ -295,9 +299,9 @@ const DEFAULT_CONFIG = () => ({
     { id: 'c2', text: '안전수칙을 모두 읽고 동의합니다.', required: true, sample: true, detail: SAMPLE_RULES }
   ],
   themes: [
-    sampleTheme('악녀 - 은화기숙학원', 2, 6, '10:30 12:10 13:50 15:30 17:10 18:50 20:30 22:10', 'guide.mp4'),
-    sampleTheme('빨간집', 2, 6, '10:20 11:35 12:50 14:05 15:20 16:35 17:50 19:05 20:20 21:35 22:50'),
-    sampleTheme('투스타', 2, 6, '10:40 12:20 14:00 15:40 17:20 19:00 20:40 22:20')
+    sampleTheme('악녀 - 은화기숙학원', 2, 6, '10:30 12:10 13:50 15:30 17:10 18:50 20:30 22:10', 'badgirl.mp4'),
+    sampleTheme('빨간집', 2, 6, '10:20 11:35 12:50 14:05 15:20 16:35 17:50 19:05 20:20 21:35 22:50', 'redhouse.mp4'),
+    sampleTheme('투스타', 2, 6, '10:40 12:20 14:00 15:40 17:20 19:00 20:40 22:20', 'tostar.mp4')
   ]
 });
 
@@ -673,7 +677,7 @@ function adminThemes() {
   <div>
    <div class="card"><div class="grid2"><div><label class="lbl">테마 이름</label><input class="in" data-bind="th" data-k="name" value="${esc(t.name)}"></div>
      <div class="grid2"><div><label class="lbl">최소 인원</label><input class="in" type="number" min="1" data-bind="th" data-k="min" value="${t.min}"></div><div><label class="lbl">최대 인원</label><input class="in" type="number" min="1" data-bind="th" data-k="max" value="${t.max}"></div></div></div>
-     <label class="lbl" style="margin-top:.7rem">안내 영상 파일 (이 앱과 같은 폴더의 파일 이름 · 예: guide.mp4 · 비우면 영상 단계를 건너뜀)</label><input class="in" data-bind="th" data-k="video" value="${esc(t.video || '')}">
+     <label class="lbl" style="margin-top:.7rem">안내 영상 파일 (이 앱과 같은 폴더의 파일 이름 · 예: badgirl.mp4 · 비우면 영상 단계를 건너뜀)</label><input class="in" data-bind="th" data-k="video" value="${esc(t.video || '')}">
      <div class="grid2" style="margin-top:.7rem"><div><label class="lbl">평일 시간표 (공백·쉼표·줄바꿈으로 구분 / 예: 10:30 12:00 13:30)</label><textarea class="in" data-bind="th" data-k="timesWeekday">${esc(t.timesWeekday || '')}</textarea></div>
        <div><label class="lbl">주말·공휴일 시간표</label><textarea class="in" data-bind="th" data-k="timesWeekend">${esc(t.timesWeekend || '')}</textarea></div></div>
      <p class="muted sm">공휴일은 카운터 화면 위쪽 ‘시간표’ 선택에서 오늘만 주말 시간표로 바꿀 수 있습니다.</p>
