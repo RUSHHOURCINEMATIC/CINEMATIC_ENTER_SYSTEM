@@ -93,6 +93,13 @@ textarea.in{resize:vertical;min-height:4rem}
 .chk .box{width:1.7rem;height:1.7rem;border-radius:.3rem;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:900;flex:none;margin-top:.1rem}
 .chk.rd em{display:block;font-style:normal;color:#ffd98a;font-size:.9rem;margin-top:.25rem}
 .reader{position:fixed;inset:0;z-index:40}
+#quick .num{font-size:3.6rem;min-width:5rem}
+#quick .rbtn{width:3.4rem;height:3.4rem;font-size:1.9rem}
+#quick .stepper{margin:.4rem 0 .3rem;gap:1rem}
+#quick .field{margin-bottom:.7rem}
+#quick h2{font-size:1.5rem}
+.g select,.g .field input[type=time]{width:100%;height:3rem;padding:0 1rem;font-size:1.2rem;background:var(--navy-2);border:2px solid #ffffff30;border-radius:.8rem;color:var(--ivory);color-scheme:dark}
+.qbtn{margin:.2rem 0 .8rem}
 .rbody{flex:1;overflow:auto;padding:1.5rem 3rem;-webkit-overflow-scrolling:touch;user-select:text}
 .rtext{max-width:56rem;margin:0 auto;white-space:pre-wrap;font-size:1.4rem;line-height:1.85;padding-bottom:3rem}
 .rsample{background:#fde8c4;color:#8a5a00;border-radius:.6rem;padding:.6rem .9rem;font-size:1rem;margin-bottom:1rem}
@@ -357,7 +364,8 @@ let readyC = false, readyS = false;
 let route = (location.hash || '').slice(1) || 'home';
 let adminOk = false, adminTab = 'themes', selTheme = null;
 let soundOn = true, ac = null, pendingSave = false, saveTimer = null, dirty = false;
-const F = { theme: '', time: '', name: '', reserved: '2' };       // 카운터 팀 등록 폼
+const F = { theme: '', time: '', name: '', reserved: '2' };
+const Q = { open: false, sid: '', themeId: '', time: '' };   // 지각·긴급 입장 등록(카운터)       // 카운터 팀 등록 폼
 const T = { sid: null, step: null };                                // 태블릿 진행 상태
 const $app = document.getElementById('app');
 
@@ -514,8 +522,60 @@ function infoValid(th) {
 }
 const consentsDone = () => cfg.consents.filter(c => c.required).every(c => T.checks[c.id]);
 function updateNext() {
+  if (Q.open) qUpdate();
   const b = document.getElementById('info-next'), s = mySession(); if (!b || !s) return;
   const th = themeOf(s); if (th) b.disabled = !infoValid(th);
+}
+/* ---------------- 지각 · 긴급 입장 등록 (카운터) ---------------- */
+const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const qTheme = () => cfg.themes.find(t => t.id === Q.themeId) || cfg.themes[0];
+const qValid = () => { const th = qTheme(); return !!(th && /^\d{2}:\d{2}$/.test(Q.time) && infoValid(th)); };
+function qUpdate() { const b = document.getElementById('q-submit'); if (b) b.disabled = !qValid(); }
+function renderQuick() {
+  let q = document.getElementById('quick');
+  if (!Q.open) { q && q.remove(); return; }
+  const th = qTheme(); if (!th) { Q.open = false; return; }
+  if (!q) {
+    q = document.createElement('div'); q.id = 'quick'; q.className = 'g reader';
+    q.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; f && f(el, e); });
+    const qf = e => { const el = e.target; const f = el.dataset && BIND[el.dataset.bind]; f && f(el, e); };
+    q.addEventListener('input', qf); q.addEventListener('change', qf);
+    document.body.appendChild(q);
+  }
+  const waits = sessions.filter(x => x.status === 'wait').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  q.innerHTML = `<div class="g-head"><div class="brand">러시아워 <small>지각 · 긴급 입장 등록</small></div><button class="btn ghost sm" data-act="q-close">닫기</button></div>
+  <div class="g-main"><div class="cols">
+  <section>
+    <div class="field"><label>이미 등록된 팀이면 선택 (없으면 ‘새 팀’)</label><select data-bind="Q" data-k="sid"><option value="">새 팀</option>${waits.map(w => `<option value="${w.id}" ${Q.sid === w.id ? 'selected' : ''}>${esc(w.time)} · ${esc(w.themeName)} · ${esc(w.teamName || '(미입력)')}</option>`).join('')}</select></div>
+    <div class="field"><label>테마</label><select data-bind="Q" data-k="themeId" ${Q.sid ? 'disabled' : ''}>${cfg.themes.map(t => `<option value="${t.id}" ${t.id === th.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>입장 시간</label><input type="time" data-bind="Q" data-k="time" value="${esc(Q.time)}" ${Q.sid ? 'disabled' : ''}></div>
+    <label style="display:block;font-size:1rem;opacity:.8;margin-bottom:.2rem">입장 인원 (${th.min}~${th.max}명)</label>
+    <div class="stepper"><button class="rbtn" data-act="q-dec" aria-label="줄이기">−</button><div class="num" id="qhc">${T.headcount}</div><button class="rbtn" data-act="q-inc" aria-label="늘리기">+</button></div>
+  </section>
+  <section><div class="field"><label>대표자 이름</label><input data-bind="name" value="${esc(T.name)}" autocomplete="off" placeholder="이름"></div>
+    <div class="field"><label>연락처</label><input data-bind="phone" value="${esc(T.phone)}" inputmode="numeric" autocomplete="off" placeholder="010-0000-0000"></div>
+    ${cfg.consents.map(c => {
+      const tag = c.required ? '<span class="req">[필수]</span>' : '<span class="req">[선택]</span>';
+      if (c.detail) return `<button type="button" class="chk rd ${T.checks[c.id] ? 'ok' : ''}" data-act="read" data-id="${c.id}"><span class="box">${T.checks[c.id] ? '✓' : ''}</span><span>${tag}${esc(c.text)}<em>${T.checks[c.id] ? '다시 보기' : '눌러서 끝까지 읽어 주세요 ›'}</em></span></button>`;
+      return `<label class="chk"><input type="checkbox" data-bind="chk" data-id="${c.id}" ${T.checks[c.id] ? 'checked' : ''}><span>${tag}${esc(c.text)}</span></label>`;
+    }).join('')}
+    ${cfg.requireSignature === false ? '' : `<button type="button" class="chk rd ${T.sig ? 'ok' : ''}" data-act="sign"><span class="box">${T.sig ? '✓' : ''}</span><span><span class="req">[필수]</span>대표자 서명<em>${T.sig ? '다시 서명하기' : '눌러서 서명해 주세요 ›'}</em></span></button>`}
+  </section></div></div>
+  <div class="g-foot"><span class="muted2" style="align-self:center;max-width:46rem">영상·퀴즈는 생략됩니다. 마지막에 직원이 소방벨 · 힌트폰 · 금지사항을 직접 안내하고 PIN으로 확인합니다.</span><button class="btn" id="q-submit" data-act="q-submit" ${qValid() ? '' : 'disabled'}>직원 확인 후 등록 완료</button></div>`;
+}
+function quickSubmit() {
+  if (!qValid()) return;
+  askPin(() => {
+    const th = qTheme(), now = Date.now();
+    const consents = {}; cfg.consents.forEach(c => { consents[c.id] = !!T.checks[c.id]; });
+    const f = { status: 'done', ack: true, fast: true, staffBriefed: true, bellAck: false, quizWrong: 0, teamName: T.name.trim(), headcount: T.headcount,
+      rep: { name: T.name.trim(), phone: fmtPhone(T.phone) }, consents, signature: cfg.requireSignature === false ? '' : T.sig, enteredAt: now, doneAt: now };
+    const ex = Q.sid && sessions.find(x => x.id === Q.sid);
+    if (ex) patch(ex.id, f);
+    else { const n = Object.assign({ id: uid(), date: todayStr(), themeId: th.id, themeName: th.name, time: Q.time, createdAt: now }, f); sessions.push(n); store.saveSession(n); }
+    Q.open = false; renderQuick(); Object.assign(T, { name: '', phone: '', checks: {}, sig: '' });
+    render(); toast('긴급 등록이 완료되었습니다');
+  });
 }
 function viewInfo(s, th) {
   return `<div class="g">${gHead('info')}<div class="g-main"><div class="cols">
@@ -628,6 +688,7 @@ function viewCounter() {
   ${pend.map(s => `<div class="alert"><div><b>${esc(s.themeName)} · ${esc(s.teamName || '(입력 중)')}</b> 입장 안내 완료
     <div style="opacity:.85;font-size:.95rem">입장 ${s.headcount}명 · 대표 ${esc(s.rep && s.rep.name)} (${esc(s.rep && s.rep.phone)})${diff(s) ? ` · <span style="color:#ffd98a">⚠ 예약 ${s.reserved}명과 다름</span>` : ''}</div></div>
     <button class="btn light" data-act="ack" data-id="${s.id}">확인</button></div>`).join('')}
+  <button class="btn dark qbtn" style="width:100%;min-height:3.2rem;font-size:1.05rem" data-act="q-open">⚡ 지각 · 긴급 입장 등록 (손님이 이 화면에서 바로 등록)</button>
   <details class="card"><summary style="cursor:pointer;font-weight:700">팀 직접 추가 (손님 입력 없이 등록할 때)</summary><div class="addf" style="margin-top:.7rem">
     <div><label>테마</label><select class="in" data-bind="F" data-k="theme">${cfg.themes.map(t => `<option value="${t.id}" ${F.theme === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
     <div><label>시간</label><input class="in" type="time" data-bind="F" data-k="time" value="${esc(F.time)}"></div>
@@ -637,7 +698,7 @@ function viewCounter() {
   ${list.map(s => `<div class="rowt ${s.status}"><div class="ct">${esc(s.time)}</div>
     <div><b>${esc(s.themeName)}</b> · ${esc(s.teamName || '(입력 중)')}
       <div class="muted sm">${s.reserved ? `예약 ${s.reserved}명` : ''}${s.status !== 'wait' && s.headcount ? `${s.reserved ? ' → ' : ''}입장 ${s.headcount}명${diff(s) ? ' <span class="warn">⚠ 예약과 다름</span>' : ''} · 대표 ${esc(s.rep && s.rep.name)} ${esc(s.rep && s.rep.phone)}${s.signature ? ` <img class="sigimg" alt="서명" src="${s.signature}">` : ''}` : (s.status === 'wait' ? '손님이 입력 중' : '')}</div></div>
-    <span class="chip ${s.status}">${STATUS[s.status] || ''}</span>${s.status === 'wait' ? `<button class="btn sm danger" data-act="del" data-id="${s.id}">삭제</button>` : ''}</div>`).join('')
+    <span class="chip ${s.status}">${s.fast ? '긴급등록' : (STATUS[s.status] || '')}</span>${s.status === 'wait' ? `<button class="btn sm danger" data-act="del" data-id="${s.id}">삭제</button>` : s.status === 'entered' ? `<button class="btn sm danger" data-act="cancel-run" data-id="${s.id}">진행 취소</button>` : ''}</div>`).join('')
     || '<p class="muted">오늘 등록된 팀이 없습니다. 위에서 팀을 등록해 주세요.</p>'}
   </div>`;
 }
@@ -665,7 +726,7 @@ function adminHistory() {
   ${rows ? `<div class="card"><b>${rows.length}팀</b> · 입장 ${rows.reduce((a, r) => a + (r.headcount || 0), 0)}명
    ${rows.map(r => `<div class="rowt ${r.status}"><div class="ct" style="min-width:5.5rem">${esc(r.date.slice(5))}<br>${esc(r.time)}</div>
     <div><b>${esc(r.themeName)}</b> · ${esc(r.teamName || '(미입력)')}
-     <div class="muted sm">${r.headcount ? '입장 ' + r.headcount + '명' : ''}${r.rep ? ' · 대표 ' + esc(r.rep.name) + ' ' + esc(r.rep.phone) : ''}${r.status === 'done' ? ' · 소방벨 확인 ' + (r.bellAck ? 'O' : 'X') + ' · 퀴즈 오답 ' + (r.quizWrong || 0) + '회' : ''}${r.signature ? ` <img class="sigimg" alt="서명" src="${r.signature}">` : ''}</div></div>
+     <div class="muted sm">${r.headcount ? '입장 ' + r.headcount + '명' : ''}${r.rep ? ' · 대표 ' + esc(r.rep.name) + ' ' + esc(r.rep.phone) : ''}${r.fast ? ' · <b>긴급등록(영상·퀴즈 생략, 직원이 구두 안내)</b>' : r.status === 'done' ? ' · 소방벨 확인 ' + (r.bellAck ? 'O' : 'X') + ' · 퀴즈 오답 ' + (r.quizWrong || 0) + '회' : ''}${r.signature ? ` <img class="sigimg" alt="서명" src="${r.signature}">` : ''}</div></div>
     <span class="chip ${r.status}">${STATUS_TXT[r.status] || ''}</span></div>`).join('') || '<p class="muted">해당 기간 기록이 없습니다.</p>'}</div>` : ''}`;
 }
 function adminThemes() {
@@ -731,9 +792,15 @@ function render() {
   else $app.innerHTML = viewHome();
   if (route === 'tablet' && T.sid && T.step === 'video') setupVideo();
   if (route === 'tablet') { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} }
+  if (Q.open) { const q = document.getElementById('quick'), a = document.activeElement; if (!(q && a && q.contains(a) && /INPUT|SELECT/.test(a.tagName))) renderQuick(); }
 }
 function softRender() {
-  if (route === 'tablet' && T.sid && T.step !== 'done') return;
+  if (route === 'tablet' && T.sid && T.step !== 'done') {
+    const ms = mySession();
+    /* 직원이 카운터에서 진행을 취소·삭제한 경우: 손님 화면을 처음으로 되돌림 */
+    if (ms && !(ms.status === 'wait' && T.step !== 'info')) return;
+    T.sid = null; T.step = null; T.pickTheme = null; toast('직원이 진행을 취소했습니다. 처음부터 다시 진행해 주세요');
+  }
   const a = document.activeElement;
   if ((route === 'admin' || route === 'counter') && a && $app.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { dirty = true; return; }
   render();
@@ -782,6 +849,22 @@ const ACT = {
   'q-next'() { const th = themeOf(mySession()); if (T.qIdx + 1 < quizList(th).length) { T.qIdx++; T.qState = 'ask'; render(); } else finish(); },
   sound() { soundOn = !soundOn; if (soundOn) beep(); render(); },
   ack(el) { patch(el.dataset.id, { ack: true }); render(); },
+  'q-open'() {
+    if (!cfg.themes.length) return toast('테마가 없습니다');
+    Object.assign(T, { name: '', phone: '', checks: {}, sig: '' });
+    Q.open = true; Q.sid = ''; Q.themeId = cfg.themes[0].id; Q.time = nowHM(); T.headcount = cfg.themes[0].min; renderQuick();
+  },
+  'q-close'() { Q.open = false; renderQuick(); Object.assign(T, { name: '', phone: '', checks: {}, sig: '' }); },
+  'q-dec'() { const th = qTheme(); if (T.headcount > th.min) { T.headcount--; document.getElementById('qhc').textContent = T.headcount; qUpdate(); } },
+  'q-inc'() { const th = qTheme(); if (T.headcount < th.max) { T.headcount++; document.getElementById('qhc').textContent = T.headcount; qUpdate(); } },
+  'q-submit'() { quickSubmit(); },
+  'cancel-run'(el) {
+    const id = el.dataset.id;
+    confirmBox('이 팀의 안내 진행을 취소하고 기록을 삭제할까요? 손님 화면은 처음으로 돌아가며, 처음부터 다시 진행해야 합니다.', () => {
+      patch(id, { status: 'wait', ack: false, signature: '', rep: null, consents: null });
+      sessions = sessions.filter(x => x.id !== id); store.removeSession(id); render(); toast('진행을 취소했습니다');
+    });
+  },
   del(el) { const id = el.dataset.id; confirmBox('이 팀을 삭제할까요?', () => { sessions = sessions.filter(s => s.id !== id); store.removeSession(id); render(); }); },
   addteam() {
     const th = cfg.themes.find(t => t.id === F.theme);
@@ -829,6 +912,15 @@ const BIND = {
   phone(el, e) { T.phone = el.value; if (e.type === 'change') { el.value = fmtPhone(T.phone); T.phone = el.value; } updateNext(); },
   chk(el) { T.checks[el.dataset.id] = el.checked; updateNext(); },
   F(el) { F[el.dataset.k] = el.value; },
+  Q(el) {
+    const k = el.dataset.k; Q[k] = el.value;
+    if (k === 'sid') {
+      const x = sessions.find(s => s.id === Q.sid);
+      if (x) { Q.themeId = x.themeId; Q.time = x.time; const th = qTheme(); T.headcount = Math.min(Math.max(x.reserved || th.min, th.min), th.max); if (!T.name && x.teamName) T.name = x.teamName; }
+      renderQuick();
+    } else if (k === 'themeId') { const th = qTheme(); T.headcount = Math.min(Math.max(T.headcount || th.min, th.min), th.max); renderQuick(); }
+    else qUpdate();
+  },
   H(el) { H[el.dataset.k] = el.value; },
   sigreq(el) { cfg.requireSignature = el.checked; persist(); },
   dayov(el) { cfg.dayOverride = el.value === 'auto' ? null : { date: todayStr(), type: el.value }; persist(); },
