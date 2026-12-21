@@ -320,6 +320,7 @@ class LocalStore {
     if (k === 'rh_ses3') this.cb.ses.forEach(f => f(this.today()));
   }
   today() { return this.get('rh_ses3', []).filter(s => s.date === todayStr()); }
+  async range(a, b) { return this.get('rh_ses3', []).filter(s => s.date >= a && s.date <= b); }
   onConfig(f) { this.cb.cfg.push(f); f(this.get('rh_cfg3', null)); }
   onSessions(f) { this.cb.ses.push(f); f(this.today()); }
   saveConfig(c) { this.set('rh_cfg3', clone(c)); }
@@ -338,9 +339,11 @@ class FirebaseStore {
     try { await this.db.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
   }
   onConfig(f) { this.db.doc('entryGuide/config').onSnapshot(s => f(s.exists ? s.data() : null)); }
-  onSessions(f) { this.db.collection('entrySessions').where('date', '==', todayStr()).onSnapshot(q => f(q.docs.map(d => d.data()))); }
+  onSessions(f) { this.db.collection('entrySessions').where('date', '==', todayStr()).onSnapshot(q => f(q.docs.map(d => this.plain(d.data())))); }
+  plain(d) { delete d.expireAt; return d; }
+  async range(a, b) { const q = await this.db.collection('entrySessions').where('date', '>=', a).where('date', '<=', b).get(); return q.docs.map(d => this.plain(d.data())); }
   saveConfig(c) { return this.db.doc('entryGuide/config').set(clone(c)); }
-  saveSession(s) { return this.db.collection('entrySessions').doc(s.id).set(clone(s), { merge: true }); }
+  saveSession(s) { const d = clone(s); d.expireAt = new Date((s.createdAt || Date.now()) + 365 * 864e5); return this.db.collection('entrySessions').doc(s.id).set(d, { merge: true }); }
   removeSession(id) { return this.db.collection('entrySessions').doc(id).delete(); }
 }
 
@@ -486,7 +489,7 @@ function viewPickTheme() {
   const resume = sessions.filter(s => s.status === 'entered').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   return `<div class="g"><div class="g-head"><div class="brand" data-hold="exit">러시아워 <small>입장안내</small></div><button class="btn ghost sm" data-act="fs">전체화면</button></div>
   <div class="g-main col"><h2>입장하실 테마를 선택해 주세요</h2><p class="sub">예약하신 테마를 눌러 주세요.</p>
-  <div class="themes">${cfg.themes.map(t => `<button class="tcard" data-act="pick-theme" data-id="${t.id}">${esc(t.name)}${t.sample ? '<span class="badge-s">샘플</span>' : ''}</button>`).join('')}</div>
+  <div class="themes">${cfg.themes.map(t => `<button class="tcard" data-act="pick-theme" data-id="${t.id}">${esc(t.name)}</button>`).join('')}</div>
   ${resume.length ? `<h3>안내 진행 중인 팀 (이어하기)</h3><div class="tlist">${resume.map(s => `<button class="trow" data-act="start" data-id="${s.id}"><span class="t">${esc(s.time)}</span><span>${esc(s.themeName)}</span><span>${esc(s.teamName || '')}</span><span></span><span class="st">이어하기 ›</span></button>`).join('')}</div>` : ''}
   </div></div>`;
 }
@@ -592,7 +595,7 @@ function openSign() {
     const x = e.target.dataset.r; if (!x) return;
     if (x === 'clear') { ctx.clearRect(0, 0, c.width, c.height); pts = 0; ok.disabled = true; }
     if (x === 'close') m.remove();
-    if (x === 'ok' && !ok.disabled) { T.sig = c.toDataURL('image/png'); m.remove(); render(); }
+    if (x === 'ok' && !ok.disabled) { const sm = document.createElement('canvas'); sm.width = 400; sm.height = 144; sm.getContext('2d').drawImage(c, 0, 0, 400, 144); T.sig = sm.toDataURL('image/png'); m.remove(); render(); }
   });
 }
 function startFlow(id) {
@@ -630,7 +633,7 @@ function viewCounter() {
   ${list.map(s => `<div class="rowt ${s.status}"><div class="ct">${esc(s.time)}</div>
     <div><b>${esc(s.themeName)}</b> · ${esc(s.teamName || '(입력 중)')}
       <div class="muted sm">${s.reserved ? `예약 ${s.reserved}명` : ''}${s.status !== 'wait' && s.headcount ? `${s.reserved ? ' → ' : ''}입장 ${s.headcount}명${diff(s) ? ' <span class="warn">⚠ 예약과 다름</span>' : ''} · 대표 ${esc(s.rep && s.rep.name)} ${esc(s.rep && s.rep.phone)}${s.signature ? ` <img class="sigimg" alt="서명" src="${s.signature}">` : ''}` : (s.status === 'wait' ? '손님이 입력 중' : '')}</div></div>
-    <span class="chip ${s.status}">${STATUS[s.status] || ''}</span><button class="btn sm danger" data-act="del" data-id="${s.id}">삭제</button></div>`).join('')
+    <span class="chip ${s.status}">${STATUS[s.status] || ''}</span>${s.status === 'wait' ? `<button class="btn sm danger" data-act="del" data-id="${s.id}">삭제</button>` : ''}</div>`).join('')
     || '<p class="muted">오늘 등록된 팀이 없습니다. 위에서 팀을 등록해 주세요.</p>'}
   </div>`;
 }
@@ -641,20 +644,36 @@ function viewAdmin() {
     <input class="in" id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"><p></p><button class="btn dark" data-act="pin-submit">열기</button></div>
     <p class="muted sm">처음 PIN은 0000입니다. 열린 뒤 ‘공통 설정’에서 바꿔 주세요.</p><a href="#home">← 처음으로</a></div>`;
   return `<div class="page"><div class="bar-top"><h1 style="margin:0">관리자</h1><a class="sm" href="#home">처음으로</a></div>
-  <div class="tabs"><button class="${adminTab === 'themes' ? 'on' : ''}" data-act="tab" data-t="themes">테마 · 안내 · 퀴즈</button><button class="${adminTab === 'settings' ? 'on' : ''}" data-act="tab" data-t="settings">공통 설정</button></div>
-  ${adminTab === 'themes' ? adminThemes() : adminSettings()}</div>`;
+  <div class="tabs"><button class="${adminTab === 'themes' ? 'on' : ''}" data-act="tab" data-t="themes">테마 · 안내 · 퀴즈</button><button class="${adminTab === 'settings' ? 'on' : ''}" data-act="tab" data-t="settings">공통 설정</button><button class="${adminTab === 'history' ? 'on' : ''}" data-act="tab" data-t="history">기록</button></div>
+  ${adminTab === 'themes' ? adminThemes() : adminTab === 'history' ? adminHistory() : adminSettings()}</div>`;
+}
+const H = { from: '', to: '', rows: null, busy: false };
+const STATUS_TXT = { wait: '대기', entered: '안내 중', done: '안내 완료' };
+function adminHistory() {
+  if (!H.from) H.from = H.to = todayStr();
+  const rows = H.rows;
+  return `<div class="card"><h2 style="margin-top:0">손님 기록 (1년 보관)</h2>
+  <div class="addf"><div><label>시작일</label><input class="in" type="date" data-bind="H" data-k="from" value="${esc(H.from)}"></div>
+  <div><label>종료일</label><input class="in" type="date" data-bind="H" data-k="to" value="${esc(H.to)}"></div>
+  <button class="btn dark" data-act="h-load">${H.busy ? '불러오는 중…' : '조회'}</button>
+  ${rows && rows.length ? '<button class="btn" data-act="h-csv">CSV 내려받기</button>' : ''}</div>
+  <p class="muted sm">한 번에 최대 93일까지 조회할 수 있습니다.</p></div>
+  ${rows ? `<div class="card"><b>${rows.length}팀</b> · 입장 ${rows.reduce((a, r) => a + (r.headcount || 0), 0)}명
+   ${rows.map(r => `<div class="rowt ${r.status}"><div class="ct" style="min-width:5.5rem">${esc(r.date.slice(5))}<br>${esc(r.time)}</div>
+    <div><b>${esc(r.themeName)}</b> · ${esc(r.teamName || '(미입력)')}
+     <div class="muted sm">${r.headcount ? '입장 ' + r.headcount + '명' : ''}${r.rep ? ' · 대표 ' + esc(r.rep.name) + ' ' + esc(r.rep.phone) : ''}${r.status === 'done' ? ' · 소방벨 확인 ' + (r.bellAck ? 'O' : 'X') + ' · 퀴즈 오답 ' + (r.quizWrong || 0) + '회' : ''}${r.signature ? ` <img class="sigimg" alt="서명" src="${r.signature}">` : ''}</div></div>
+    <span class="chip ${r.status}">${STATUS_TXT[r.status] || ''}</span></div>`).join('') || '<p class="muted">해당 기간 기록이 없습니다.</p>'}</div>` : ''}`;
 }
 function adminThemes() {
   const t = curTheme();
   if (!t) return `<div class="card">테마가 없습니다.<p></p><button class="btn dark" data-act="theme-add">+ 테마 추가</button></div>`;
   const types = v => ['dont:하지 마세요', 'do:이렇게 하세요', 'info:안내'].map(o => { const [k, l] = o.split(':'); return `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`; }).join('');
-  return `<div class="adm"><div class="side">${cfg.themes.map(x => `<button class="${x.id === t.id ? 'on' : ''}" data-act="theme-sel" data-id="${x.id}">${esc(x.name)}${x.sample ? ' (샘플)' : ''}</button>`).join('')}
+  return `<div class="adm"><div class="side">${cfg.themes.map(x => `<button class="${x.id === t.id ? 'on' : ''}" data-act="theme-sel" data-id="${x.id}">${esc(x.name)}</button>`).join('')}
     <button data-act="theme-add">+ 테마 추가</button></div>
   <div>
    <div class="card"><div class="grid2"><div><label class="lbl">테마 이름</label><input class="in" data-bind="th" data-k="name" value="${esc(t.name)}"></div>
      <div class="grid2"><div><label class="lbl">최소 인원</label><input class="in" type="number" min="1" data-bind="th" data-k="min" value="${t.min}"></div><div><label class="lbl">최대 인원</label><input class="in" type="number" min="1" data-bind="th" data-k="max" value="${t.max}"></div></div></div>
      <label class="lbl" style="margin-top:.7rem">안내 영상 파일 (이 앱과 같은 폴더의 파일 이름 · 예: guide.mp4 · 비우면 영상 단계를 건너뜀)</label><input class="in" data-bind="th" data-k="video" value="${esc(t.video || '')}">
-     <label style="display:block;margin-top:.7rem"><input type="checkbox" data-bind="th" data-k="sample" ${t.sample ? 'checked' : ''}> 샘플 내용 (태블릿 목록에 ‘샘플’ 표시 · 실제 문구로 고친 뒤 해제)</label>
      <div class="grid2" style="margin-top:.7rem"><div><label class="lbl">평일 시간표 (공백·쉼표·줄바꿈으로 구분 / 예: 10:30 12:00 13:30)</label><textarea class="in" data-bind="th" data-k="timesWeekday">${esc(t.timesWeekday || '')}</textarea></div>
        <div><label class="lbl">주말·공휴일 시간표</label><textarea class="in" data-bind="th" data-k="timesWeekend">${esc(t.timesWeekend || '')}</textarea></div></div>
      <p class="muted sm">공휴일은 카운터 화면 위쪽 ‘시간표’ 선택에서 오늘만 주말 시간표로 바꿀 수 있습니다.</p>
@@ -695,8 +714,7 @@ function adminSettings() {
      <label class="lbl">안내문 전문 (입력하면 손님이 끝까지 읽어야 체크됨 · 비우면 바로 체크)</label><textarea class="in" style="min-height:9rem" data-bind="cs" data-i="${i}" data-k="detail">${esc(c.detail || '')}</textarea>
      <div class="top" style="margin:.5rem 0 0"><label><input type="checkbox" data-bind="cs" data-i="${i}" data-k="required" ${c.required ? 'checked' : ''}> 필수</label> <label><input type="checkbox" data-bind="cs" data-i="${i}" data-k="sample" ${c.sample ? 'checked' : ''}> 샘플 문구(손님 화면에 샘플 안내가 표시됨)</label><span class="sp"></span><button class="btn sm danger" data-act="cs-del" data-i="${i}">삭제</button></div></div>`).join('')}
    <button class="btn" data-act="cs-add">+ 문구 추가</button></div>
-  <div class="card"><h2 style="margin-top:0">데이터</h2><p class="muted sm">저장소: ${store.mode === 'local' ? '이 브라우저(테스트용)' : 'Firebase'}</p>
-   <button class="btn danger" data-act="reset-today">오늘 팀 기록 모두 삭제</button></div>`;
+  <div class="card"><h2 style="margin-top:0">데이터</h2><p class="muted sm">저장소: ${store.mode === 'local' ? '이 브라우저(테스트용)' : 'Firebase'}<br>손님 기록은 날짜별로 저장되며 1년간 보관됩니다. ‘기록’ 탭에서 날짜별로 조회하고 CSV로 내려받을 수 있습니다.</p></div>`;
 }
 
 /* ---------------- 렌더 ---------------- */
@@ -771,6 +789,21 @@ const ACT = {
   },
   'pin-submit'() { const v = document.getElementById('pin').value; if (v === cfg.pin) { adminOk = true; render(); } else toast('PIN이 맞지 않습니다'); },
   tab(el) { adminTab = el.dataset.t; render(); },
+  async 'h-load'() {
+    if (!H.from || !H.to || H.from > H.to) return toast('기간을 확인해 주세요');
+    if ((new Date(H.to) - new Date(H.from)) / 864e5 > 92) return toast('최대 93일까지 조회할 수 있습니다');
+    H.busy = true; render();
+    try { const r = await store.range(H.from, H.to); H.rows = r.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); }
+    catch (e) { toast('불러오지 못했습니다'); }
+    H.busy = false; render();
+  },
+  'h-csv'() {
+    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const head = ['날짜', '시간', '테마', '팀명', '예약인원', '입장인원', '대표자', '연락처', '상태', '소방벨확인', '퀴즈오답', '안내완료시각'];
+    const lines = (H.rows || []).map(r => [r.date, r.time, r.themeName, r.teamName, r.reserved || '', r.headcount || '', r.rep ? r.rep.name : '', r.rep ? r.rep.phone : '', STATUS_TXT[r.status] || '', r.status === 'done' ? (r.bellAck ? 'O' : 'X') : '', r.quizWrong ?? '', r.doneAt ? new Date(r.doneAt).toLocaleString('ko-KR') : ''].map(q).join(','));
+    const blob = new Blob(['\ufeff' + [head.map(q).join(',')].concat(lines).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `입장기록_${H.from}_${H.to}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  },
   'theme-sel'(el) { selTheme = el.dataset.id; render(); },
   'theme-add'() { const t = { id: uid(), name: '새 테마', min: 2, max: 6, sample: false, timesWeekday: '', timesWeekend: '', slides: [], quiz: [] }; cfg.themes.push(t); selTheme = t.id; persist(); render(); },
   'theme-del'() { const t = curTheme(); confirmBox(`‘${t.name}’ 테마를 삭제할까요? (이미 등록된 팀은 안내를 시작할 수 없게 됩니다)`, () => { cfg.themes = cfg.themes.filter(x => x.id !== t.id); selTheme = null; persist(); render(); }); },
@@ -786,13 +819,13 @@ const ACT = {
   'cq-down'(el) { const a = cfg.commonQuiz, i = +el.dataset.i; if (i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; persist(); render(); } },
   'cs-add'() { cfg.consents.push({ id: uid(), text: '', detail: '', required: true }); persist(); render(); },
   'cs-del'(el) { cfg.consents.splice(+el.dataset.i, 1); persist(); render(); },
-  'reset-today'() { confirmBox('오늘 등록된 팀 기록을 모두 삭제할까요? 되돌릴 수 없습니다.', () => { const ids = sessions.map(s => s.id); sessions = []; ids.forEach(id => store.removeSession(id)); render(); toast('삭제했습니다'); }); }
 };
 const BIND = {
   name(el) { T.name = el.value; updateNext(); },
   phone(el, e) { T.phone = el.value; if (e.type === 'change') { el.value = fmtPhone(T.phone); T.phone = el.value; } updateNext(); },
   chk(el) { T.checks[el.dataset.id] = el.checked; updateNext(); },
   F(el) { F[el.dataset.k] = el.value; },
+  H(el) { H[el.dataset.k] = el.value; },
   sigreq(el) { cfg.requireSignature = el.checked; persist(); },
   dayov(el) { cfg.dayOverride = el.value === 'auto' ? null : { date: todayStr(), type: el.value }; persist(); },
   th(el) { const t = curTheme(), k = el.dataset.k; t[k] = el.type === 'checkbox' ? el.checked : (k === 'min' || k === 'max') ? Math.max(1, parseInt(el.value) || 1) : el.value; persist(); },
