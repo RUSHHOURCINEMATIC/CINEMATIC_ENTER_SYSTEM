@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>러시아워 입장안내</title>
+<meta name="claude:search" content="방탈출카페 입장 전에 손님이 태블릿으로 인원과 대표자 정보를 입력하고, 테마별 안내를 한 장씩 확인한 뒤 OX 퀴즈를 맞추면 카운터 화면에 완료 알림이 뜨는 입장안내 웹앱입니다. 태블릿, 카운터, 관리자 세 화면으로 이루어져 있습니다. 네이비와 아이보리 색을 쓰고 가로 태블릿에 맞춰져 있습니다. 체크인 키오스크나 온보딩 안내 앱과 비슷합니다.">
+<style>
+:root{--navy:#0f1b3d;--navy-2:#192a57;--navy-3:#2a4180;--ivory:#f6f1e3;--paper:#fffdf6;--ink:#1c2340;--muted:#6b7490;--line:#ddd6c2;--do:#2e8f5a;--dont:#c9423a;--warn:#b9770e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+html[data-route=tablet]{font-size:min(1.45vw,2.4vh)}
+body{font-family:'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;color:var(--ink);background:var(--ivory);line-height:1.45}
+body[data-route=tablet]{background:var(--navy);overscroll-behavior:none}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--navy-3)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="rotate"><div>태블릿을 가로로 돌려 주세요</div></div>
+
+<style>
+/* ---------- 공통 ---------- */
+.page{max-width:72rem;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+.page.narrow{max-width:26rem}
+h1{font-size:1.6rem;margin:.2rem 0 1rem}
+h2{font-size:1.2rem;margin:1.2rem 0 .6rem}
+.muted{color:var(--muted)}.sm{font-size:.85rem}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:.8rem;padding:1rem 1.2rem;margin-bottom:.8rem}
+.btn{min-height:2.6rem;padding:0 1.1rem;border-radius:.6rem;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}
+.btn.dark{background:var(--navy);color:var(--ivory);border-color:var(--navy)}
+.btn.light{background:var(--ivory);color:var(--navy);border-color:var(--ivory)}
+.btn.danger{color:var(--dont);border-color:#e3b8b4}
+.btn.sm{min-height:2rem;padding:0 .7rem;font-size:.85rem}
+.btn:disabled{opacity:.4;cursor:default}
+.in{width:100%;padding:.6rem .7rem;border:1px solid var(--line);border-radius:.5rem;background:#fff}
+textarea.in{resize:vertical;min-height:4rem}
+.chip{display:inline-block;padding:.15rem .6rem;border-radius:99px;font-size:.78rem;font-weight:700;background:#e8e3d0}
+.chip.entered{background:#fde8c4;color:#8a5a00}.chip.done{background:#d6f0e0;color:#14663a}
+.badge-s{display:inline-block;margin-left:.5rem;padding:.05rem .45rem;border-radius:.3rem;background:#fde8c4;color:#8a5a00;font-size:.7em;font-weight:700;vertical-align:middle}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:50;padding:1rem}
+.modal .box{background:var(--paper);color:var(--ink);border-radius:1rem;padding:1.4rem;width:min(24rem,100%)}
+.modal .row{display:flex;gap:.6rem;margin-top:1rem;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:2rem;transform:translateX(-50%);background:var(--navy);color:var(--ivory);padding:.7rem 1.2rem;border-radius:.6rem;z-index:60;font-size:.95rem}
+#rotate{display:none;position:fixed;inset:0;background:var(--navy);color:var(--ivory);z-index:100;align-items:center;justify-content:center;font-size:1.6rem;text-align:center}
+@media (orientation:portrait){body[data-route=tablet] #rotate{display:flex}}
+.boot{padding:3rem;text-align:center;color:var(--muted)}
+
+/* ---------- 홈 ---------- */
+.cards3{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem;margin-top:1rem}
+.cards3 a{display:block;text-decoration:none;background:var(--navy);color:var(--ivory);border-radius:1rem;padding:1.4rem}
+.cards3 b{display:block;font-size:1.3rem;margin-bottom:.3rem}
+
+/* ---------- 태블릿(손님) ---------- */
+.g{width:min(100vw,calc(100vh*16/9));width:min(100vw,calc(100dvh*16/9));height:min(100vh,calc(100vw*9/16));height:min(100dvh,calc(100vw*9/16));margin:auto;overflow:hidden;display:flex;flex-direction:column;background:var(--navy);color:var(--ivory);user-select:none;-webkit-user-select:none}
+.g-head{display:flex;justify-content:space-between;align-items:center;padding:1rem 2.5rem;border-bottom:1px solid #ffffff1f}
+.brand{font-weight:800;font-size:1.3rem;letter-spacing:.02em;padding:.3rem .5rem;margin:-.3rem -.5rem}
+.brand small{font-weight:500;opacity:.7;font-size:.8em;margin-left:.4rem}
+.steps{display:flex;gap:.5rem}
+.steps span{padding:.25rem .8rem;border-radius:99px;font-size:.85rem;background:#ffffff14;opacity:.6}
+.steps span.on{background:var(--ivory);color:var(--navy);opacity:1;font-weight:700}
+.g-main{flex:1;overflow:auto;padding:1rem 3rem;display:flex}
+.g-main.col{flex-direction:column}
+.g-foot{display:flex;justify-content:space-between;gap:1rem;padding:.8rem 3rem 1rem;border-top:1px solid #ffffff1f}
+.g h2{font-size:2rem;margin:.2rem 0 .3rem}
+.g h3{font-size:1.1rem;margin:1.6rem 0 .6rem;opacity:.7}
+.g .sub{opacity:.75;font-size:1.1rem;margin:0 0 1rem}
+.g .btn{min-height:3.4rem;padding:0 2.2rem;border-radius:.9rem;font-size:1.2rem;border:2px solid transparent;background:var(--ivory);color:var(--navy)}
+.g .btn.ghost{background:transparent;border-color:#ffffff55;color:var(--ivory)}
+.g .btn.sm{min-height:2.4rem;padding:0 1rem;font-size:.95rem}
+.g .btn:disabled{opacity:.3}
+.tlist{display:flex;flex-direction:column;gap:.6rem}
+.trow{display:grid;grid-template-columns:5rem 1fr 1fr 7rem 8rem;gap:1rem;align-items:center;text-align:left;width:100%;background:var(--navy-2);color:var(--ivory);border:2px solid #ffffff1f;border-radius:.9rem;padding:1rem 1.4rem;font-size:1.15rem;cursor:pointer}
+.trow:active{background:var(--navy-3)}
+.trow .t{font-weight:800;font-size:1.3rem}.trow .st{text-align:right;font-weight:700;color:#ffd98a}
+.tlist.dim .trow{opacity:.45;cursor:default}
+.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1.2rem;margin-top:.6rem}
+.tcard{min-height:10rem;border-radius:1.2rem;border:2px solid #ffffff33;background:var(--navy-2);color:var(--ivory);font-size:2.3rem;font-weight:800;cursor:pointer}
+.tcard:active{background:var(--navy-3)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.9rem;margin-top:.6rem}
+.slot{height:5.2rem;border-radius:.9rem;border:2px solid #ffffff44;background:var(--navy-2);color:var(--ivory);font-size:1.7rem;font-weight:800;cursor:pointer}
+.slot:active{background:var(--navy-3)}.slot:disabled{opacity:.3;cursor:default}
+.slot small{display:block;font-size:.7rem;font-weight:500}
+.muted2{opacity:.7}
+.chk.rd{width:100%;text-align:left;border:2px dashed #ffd98a99;color:inherit;font:inherit;font-size:1.05rem}
+.chk.rd.ok{border:2px solid var(--do)}
+.chk .box{width:1.7rem;height:1.7rem;border-radius:.3rem;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:900;flex:none;margin-top:.1rem}
+.chk.rd em{display:block;font-style:normal;color:#ffd98a;font-size:.9rem;margin-top:.25rem}
+.reader{position:fixed;inset:0;z-index:40}
+.rbody{flex:1;overflow:auto;padding:1.5rem 3rem;-webkit-overflow-scrolling:touch;user-select:text}
+.rtext{max-width:56rem;margin:0 auto;white-space:pre-wrap;font-size:1.4rem;line-height:1.85;padding-bottom:3rem}
+.rsample{background:#fde8c4;color:#8a5a00;border-radius:.6rem;padding:.6rem .9rem;font-size:1rem;margin-bottom:1rem}
+.sigc{width:min(100%,56rem);aspect-ratio:1000/360;background:#fffdf6;border-radius:1rem;touch-action:none;cursor:crosshair}
+.sigimg{height:2.2rem;vertical-align:middle;background:#fff;border:1px solid var(--line);border-radius:.3rem;margin-left:.4rem}
+.rhint{align-self:center;font-size:1.1rem;opacity:.8}
+.empty{padding:2.5rem;text-align:center;opacity:.65;font-size:1.2rem;line-height:1.7}
+.cols{display:grid;grid-template-columns:1fr 1.3fr;gap:3.5rem;width:100%;align-items:start}
+.stepper{display:flex;align-items:center;gap:1.4rem;margin:1.2rem 0 .8rem}
+.rbtn{width:5rem;height:5rem;border-radius:50%;border:2px solid #ffffff66;background:transparent;color:var(--ivory);font-size:2.6rem;line-height:1;cursor:pointer}
+.rbtn:active{background:#ffffff22}
+.num{font-size:6.5rem;font-weight:800;min-width:8rem;text-align:center;line-height:1}
+.hint{opacity:.7;font-size:1rem}
+.field{margin-bottom:1.1rem}
+.field label{display:block;font-size:1rem;opacity:.8;margin-bottom:.35rem}
+.g .field input{width:100%;height:3rem;padding:0 1.1rem;font-size:1.4rem;background:var(--navy-2);border:2px solid #ffffff30;border-radius:.8rem;color:var(--ivory);user-select:text;-webkit-user-select:text}
+.g .field input:focus{outline:none;border-color:var(--ivory)}
+.chk{display:flex;gap:1rem;align-items:flex-start;padding:.6rem 1rem;border-radius:.8rem;background:var(--navy-2);font-size:1.05rem;margin-bottom:.4rem;cursor:pointer}
+.chk input{width:1.7rem;height:1.7rem;accent-color:#ffd98a;flex:none;margin-top:.1rem}
+.chk .req{color:#ffd98a;font-weight:700;margin-right:.3rem}
+.slide{margin:auto;max-width:62rem;text-align:center}
+.icon{width:8rem;height:8rem;border-radius:50%;margin:0 auto 1.2rem;display:flex;align-items:center;justify-content:center;font-size:4.5rem;font-weight:800;background:var(--navy-3)}
+.icon.dont{background:var(--dont)}.icon.do{background:var(--do)}
+.tag{display:inline-block;padding:.3rem 1.1rem;border-radius:99px;font-weight:800;font-size:1.1rem;margin-bottom:.8rem;background:var(--navy-3)}
+.tag.dont{background:var(--dont)}.tag.do{background:var(--do)}
+.slide h2{font-size:3rem;line-height:1.25;margin:.2rem 0 1rem}
+.slide p{font-size:1.6rem;line-height:1.65;margin:0;white-space:pre-wrap;opacity:.92}
+.bar{height:.35rem;background:#ffffff22}.bar i{display:block;height:100%;background:#ffd98a;transition:width .25s}
+.quiz{margin:auto;text-align:center;width:100%;max-width:62rem}
+.quiz .q{font-size:2.3rem;font-weight:700;line-height:1.45;margin:.4rem 0 2rem;white-space:pre-wrap}
+.oxrow{display:flex;gap:4rem;justify-content:center}
+.ox{width:13rem;height:13rem;border-radius:50%;border:0;font-size:7rem;font-weight:800;color:#fff;cursor:pointer;line-height:1}
+.ox.o{background:var(--do)}.ox.x{background:var(--dont)}
+.ox:active{transform:scale(.96)}
+.fb{margin:0 auto;max-width:48rem;padding:1.2rem 1.6rem;border-radius:1rem;font-size:1.35rem;line-height:1.6;white-space:pre-wrap}
+.fb b{display:block;font-size:2rem;margin-bottom:.3rem}
+.fb.right{background:#2e8f5a33;border:2px solid var(--do)}
+.fb.wrong{background:#c9423a33;border:2px solid var(--dont);animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.done-wrap{margin:auto;text-align:center}
+.done-wrap .icon{background:var(--do);width:10rem;height:10rem;font-size:6rem}
+.done-wrap h2{font-size:3rem}
+
+/* 16:9 무대 + 영상 · 소방벨 · 힌트폰 화면 */
+body[data-route=tablet] #app{display:flex;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh}
+.g .btn.big{min-height:5rem;font-size:1.8rem;padding:0 3rem}
+.g .btn.red{background:var(--dont);color:#fff;border-color:#fff}
+.vid{background:#000}
+.vstage{flex:1;position:relative;background:#000;min-height:0}
+.vstage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;background:#000}
+.vcover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.1rem;background:var(--navy);text-align:center;padding:2rem}
+.vcover h2{font-size:2.6rem;margin:0}
+.vcover p{opacity:.8;font-size:1.25rem;margin:0;line-height:1.6}
+.vbar{height:.35rem;background:#ffffff22;flex:none}.vbar i{display:block;height:100%;width:0;background:#ffd98a}
+.vfoot{display:flex;justify-content:space-between;align-items:center;padding:.7rem 2rem;gap:1rem;background:var(--navy);flex:none}
+.bellp{background:#3a0f12}
+.bellbox{margin:auto;text-align:center;max-width:56rem}
+.bellbox h2{font-size:3rem;line-height:1.3;margin:.2rem 0 1rem}
+.bellbox p{font-size:1.5rem;line-height:1.7;opacity:.95;margin:0 0 1.8rem}
+.hp{display:grid;grid-template-columns:1fr 1fr;gap:1rem;width:100%;align-content:start}
+.hp .pcard{background:var(--navy-2);border-radius:1rem;padding:1rem 1.3rem;border:2px solid #ffffff22}
+.hp .pcard h3{margin:0;font-size:1.5rem;opacity:1}
+.hp .ps{opacity:.7;font-size:.95rem;margin:.1rem 0 .6rem}
+.hp ol,.hp ul{margin:0;padding-left:1.3rem;font-size:1.2rem;line-height:1.55}
+.hp li{margin-bottom:.4rem}
+.kw{background:#ffd98a;color:var(--navy);border-radius:.3rem;padding:0 .35rem;font-weight:800}
+.hp .note{grid-column:1/-1;background:var(--dont);color:#fff;border-radius:1rem;padding:.8rem 1.3rem;font-size:1.4rem;font-weight:800;text-align:center;line-height:1.45}
+.hp .note .kw{background:#fff;color:var(--dont)}
+.hp .rules{grid-column:1/-1;display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap;font-size:1.1rem}
+.hp .rules span{background:#ffffff14;border:1px solid #ffffff33;border-radius:99px;padding:.3rem 1rem}
+.waitnote{font-size:1.35rem;font-weight:700;margin-bottom:.9rem;color:#ffd98a}
+.okchip{background:var(--do);padding:.3rem 1rem;border-radius:99px;font-weight:800}
+
+/* ---------- 카운터 ---------- */
+.alert{background:var(--navy);color:var(--ivory);padding:1rem 1.2rem;border-radius:.8rem;display:flex;gap:1rem;align-items:center;justify-content:space-between;margin-bottom:.6rem;animation:pulse 1.4s infinite;font-size:1.05rem}
+@keyframes pulse{50%{box-shadow:0 0 0 .5rem #0f1b3d33}}
+.bar-top{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.rowt{display:grid;grid-template-columns:4rem 1fr auto auto;gap:.9rem;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:.7rem;padding:.8rem 1rem;margin-bottom:.5rem}
+.rowt .ct{font-weight:800;font-size:1.1rem}
+.rowt.done{opacity:.7}
+.warn{color:var(--warn);font-weight:700}
+.addf{display:grid;grid-template-columns:1.3fr .8fr 1.3fr .7fr auto;gap:.6rem;align-items:end}
+.addf label{font-size:.78rem;color:var(--muted);display:block;margin-bottom:.15rem}
+
+/* ---------- 관리자 ---------- */
+.tabs{display:flex;gap:.4rem;margin-bottom:1rem}
+.tabs button{padding:.5rem 1rem;border-radius:.5rem;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}
+.tabs button.on{background:var(--navy);color:var(--ivory);border-color:var(--navy)}
+.adm{display:grid;grid-template-columns:14rem 1fr;gap:1.2rem;align-items:start}
+.side button{display:block;width:100%;text-align:left;padding:.6rem .8rem;margin-bottom:.4rem;border:1px solid var(--line);border-radius:.5rem;background:#fff;cursor:pointer}
+.side button.on{background:var(--navy);color:var(--ivory);border-color:var(--navy)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.item{border:1px solid var(--line);border-radius:.6rem;padding:.7rem;margin-bottom:.6rem;background:#fff}
+.item .top{display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem}
+.item .top select{width:auto}
+.item .top .sp{flex:1}
+.lbl{font-size:.78rem;color:var(--muted);margin:.4rem 0 .15rem;display:block}
+@media (max-width:760px){.adm{grid-template-columns:1fr}.addf{grid-template-columns:1fr 1fr}}
+</style>
+
+<script>
+/* =====================================================================
+   러시아워 입장안내
+   - #tablet  : 손님용 태블릿 (직원이 팀 선택 → 손님이 입력/안내 확인/OX 퀴즈)
+   - #counter : 카운터 PC (오늘 팀 등록, 안내 완료 알림)
+   - #admin   : 관리자 (테마별 안내·OX 문제 편집, 동의문구, PIN)
+   저장소: FIREBASE_CONFIG 가 null 이면 이 브라우저 안에서만 동작(테스트용).
+          Firebase 설정값을 넣으면 태블릿↔카운터가 실시간으로 연결됩니다.
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBE3Snx42wO4Hcd2hhf3jF2FgtsiBa7nyY",
+  authDomain: "rushhour-cinematic-entersystem.firebaseapp.com",
+  projectId: "rushhour-cinematic-entersystem",
+  storageBucket: "rushhour-cinematic-entersystem.firebasestorage.app",
+  messagingSenderId: "571171837744",
+  appId: "1:571171837744:web:9708e54698928b9add9af5"
+};
+/* 예) const FIREBASE_CONFIG = { apiKey:"...", authDomain:"...", projectId:"...", appId:"..." }; */
+
+/* ---------------- 유틸 ---------------- */
+const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const nowTime = () => { const d = new Date(); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); };
+const fmtPhone = v => { const d = String(v).replace(/\D/g,'').slice(0,11); if (d.length <= 3) return d; if (d.length <= 7) return d.slice(0,3)+'-'+d.slice(3); return d.slice(0,3)+'-'+d.slice(3,d.length-4)+'-'+d.slice(-4); };
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); });
+
+/* ---------------- 기본 데이터 (샘플) ---------------- */
+function sampleTheme(name, min, max, times, video) {
+  return {
+    id: uid(), name, min, max, sample: true, video: video || '',
+    timesWeekday: times, timesWeekend: times,
+    slides: [
+      { id: uid(), type: 'dont', title: '문·벽·가구를 힘으로 열지 마세요', body: '열리지 않는 것은 문제를 풀어야 열립니다.\n무리하게 당기거나 밀면 다칠 수 있어요.' },
+      { id: uid(), type: 'dont', title: '의자·가구 위에 올라가지 마세요', body: '높은 곳은 직원이 알려드린 방법으로만 확인해 주세요.' },
+      { id: uid(), type: 'do',   title: '힌트를 써도 막히면 직원에게 도움을 요청하세요', body: '힌트 앱으로 먼저 확인해 보고, 그래도 진행이 잘 안 되는 것 같으면 세션으로 직원에게 도움을 요청해 주세요.' },
+      { id: uid(), type: 'info', title: '불편하거나 위급하면 바로 알려 주세요', body: '안내받은 방법으로 직원에게 알려 주시면 즉시 도와드립니다.' }
+    ],
+    quiz: [
+      { id: uid(), q: '막히는 문제는 힘으로 문을 열면 된다.', a: 'X', explain: '문제를 풀어야 열립니다. 힘으로 열면 다칠 수 있어요.' },
+      { id: uid(), q: '불편하거나 위급할 때는 바로 직원에게 알려야 한다.', a: 'O', explain: '불편하거나 위급하면 안내받은 방법으로 바로 직원에게 알려 주세요.' }
+    ]
+  };
+}
+const SAMPLE_RULES = [
+  '1. 위협 발언 금지',
+  '“놀라서 때릴 수 있다” 같은 위협성 발언은 입장 제한 사유가 되며, 이 경우 요금은 환불되지 않습니다.',
+  '2. 캐비닛 이용',
+  '휴대폰, 스마트워치 등 전자기기는 캐비닛에 보관해 주세요.',
+  '3. 화재안전설비 조작 금지',
+  '화재 알림벨, 소화기 등을 누르는 행위는 금지됩니다.',
+  '4. 시간 엄수',
+  '정해진 시간에 바로 시작하며, 늦은 시간만큼 이용 시간을 차감해 드리지 않습니다.',
+  '5. 음주 및 이상 행동',
+  '음주 상태에서는 입장이 불가하며, 이상 행동 시 즉시 퇴장되고 환불되지 않습니다.',
+  '6. 게임 진행 주의',
+  '어두운 곳은 조심히 이동하고, 가구나 소품을 밀거나 던지지 마세요. 장치를 강제로 열거나 파손하지 마세요.',
+  '7. 비상 상황',
+  '어지럼증, 호흡곤란 등이 생기면 진행 요원에게 알리고, 비상 시에는 비상 버튼을 누른 뒤 가장 가까운 출구로 대피하세요.',
+  '8. 기밀 유지 및 스포일러 금지',
+  '카운터와 홀에서 테마 이야기를 하지 말고, SNS 후기에도 스포일러를 자제해 주세요.',
+  '9. 개인 물품',
+  '입장 전 주머니를 확인해 주세요. 분실에 대한 책임은 지지 않습니다.',
+  '10. 기물 파손 책임',
+  '고의로 파손한 경우 수리·교체 비용을 청구할 수 있습니다.',
+  '위 내용을 모두 읽고 이해했으며, 진행 중 개인의 실수와 부주의에 대한 책임은 본인에게 있음에 동의합니다.'
+].join('\n');
+const HINT_DEFAULT = () => ({
+  enabled: true,
+  hintTitle: '러시아워 힌트 앱', hintSub: '힌트폰 왼쪽 아래 R 아이콘',
+  hintSteps: '테마가 시작되면 [타이머 시작]을 눌러 주세요\n방 안에서 코드를 찾아 [힌트코드 입력]에 넣으면 힌트를 볼 수 있어요\n힌트는 [무제한]이에요. 어려우면 [정답보기]도 있어요\n[진행률]로 어디까지 왔는지 확인하세요',
+  sessionTitle: '세션 앱', sessionSub: '힌트폰 가운데 S 아이콘',
+  sessionSteps: '직원과 채팅하는 곳이에요. [힌트를 썼는데도] 진행이 잘 안 되는 것 같으면 직원에게 도움을 요청할 수 있어요\n테마 진행 중 안내도 세션으로 도착해요. [꼭 확인]해 주세요',
+  note: '[엔딩]이 가장 중요해요. 막히면 망설이지 말고 [힌트]를 사용해서 꼭 끝까지 관람하세요.',
+  rules: '힌트 앱과 세션 이외의 앱은 사용할 수 없어요\n핸드폰 플래시는 켜지 마세요'
+});
+const COMMON_QUIZ = () => [
+  { id: uid(), q: '소방벨은 장난으로 한 번쯤 눌러 봐도 된다.', a: 'X', explain: '소방벨은 실제 소방 설비예요. 누르면 테마가 즉시 종료되고 환불되지 않습니다.' },
+  { id: uid(), q: '힌트는 횟수 제한 없이 사용할 수 있다.', a: 'O', explain: '힌트는 무제한이에요. 막히면 망설이지 말고 사용하세요.' },
+  { id: uid(), q: '힌트 앱과 세션 이외의 앱도 자유롭게 써도 된다.', a: 'X', explain: '힌트 앱과 세션 이외의 앱은 사용할 수 없어요.' },
+  { id: uid(), q: '힌트를 썼는데도 진행이 잘 안되는 것 같으면 직원에게 도움을 요청할 수 있다.', a: 'O', explain: '힌트를 써도 막히면 세션으로 직원에게 도움을 요청해 주세요.' },
+  { id: uid(), q: '엔딩이 중요하므로, 막히면 힌트를 써서 끝까지 관람하는 것을 추천한다.', a: 'O', explain: '이 이야기는 엔딩이 가장 중요해요. 진행률을 확인하며 끝까지 관람해 주세요.' },
+  { id: uid(), q: '핸드폰 플래시는 켜도 된다.', a: 'X', explain: '핸드폰 플래시는 켜지 마세요.' }
+];
+const SWAP = [["막히면 힌트를 요청하세요", "힌트를 써도 막히면 직원에게 도움을 요청하세요"], ["안내받은 방법으로 힌트를 요청하면 직원이 도와드립니다.", "힌트 앱으로 먼저 확인해 보고, 그래도 진행이 잘 안 되는 것 같으면 세션으로 직원에게 도움을 요청해 주세요."], ["막히면 힌트를 요청할 수 있다.", "불편하거나 위급할 때는 바로 직원에게 알려야 한다."], ["언제든 힌트를 요청할 수 있어요.", "불편하거나 위급하면 안내받은 방법으로 바로 직원에게 알려 주세요."], ["도움이 필요하면 세션으로 직원에게 메시지를 보낼 수 있다.", "힌트를 썼는데도 진행이 잘 안되는 것 같으면 직원에게 도움을 요청할 수 있다."], ["세션은 직원과 채팅하는 곳이에요. 언제든 메시지를 보내 주세요.", "힌트를 써도 막히면 세션으로 직원에게 도움을 요청해 주세요."], ["직원과 채팅하는 곳이에요. 이상이 있거나 도움이 필요하면 언제든 메시지를 보내 주세요", "직원과 채팅하는 곳이에요. [힌트를 썼는데도] 진행이 잘 안 되는 것 같으면 직원에게 도움을 요청할 수 있어요"]];
+function migrate(c) {
+  let ch = false;
+  { let j = JSON.stringify(c); const j0 = j; SWAP.forEach(([a, b]) => { j = j.split(JSON.stringify(a).slice(1, -1)).join(JSON.stringify(b).slice(1, -1)); }); if (j !== j0) { const n = JSON.parse(j); Object.keys(c).forEach(k => delete c[k]); Object.assign(c, n); ch = true; } }
+  if (!c.hint) { c.hint = HINT_DEFAULT(); ch = true; }
+  if (!c.commonQuiz) { c.commonQuiz = COMMON_QUIZ(); ch = true; }
+  c.themes.forEach(t => { if (!('video' in t)) { t.video = /악녀/.test(t.name) ? 'guide.mp4' : ''; ch = true; } });
+  return ch;
+}
+const DEFAULT_CONFIG = () => ({
+  pin: '0000',
+  hint: HINT_DEFAULT(), commonQuiz: COMMON_QUIZ(),
+  consents: [
+    { id: 'c1', text: '개인정보(이름·연락처) 수집·이용에 동의합니다. (입장 확인 및 사고 시 연락 목적)', required: true },
+    { id: 'c2', text: '안전수칙을 모두 읽고 동의합니다.', required: true, sample: true, detail: SAMPLE_RULES }
+  ],
+  themes: [
+    sampleTheme('악녀 - 은화기숙학원', 2, 6, '10:30 12:10 13:50 15:30 17:10 18:50 20:30 22:10', 'guide.mp4'),
+    sampleTheme('빨간집', 2, 6, '10:20 11:35 12:50 14:05 15:20 16:35 17:50 19:05 20:20 21:35 22:50'),
+    sampleTheme('투스타', 2, 6, '10:40 12:20 14:00 15:40 17:20 19:00 20:40 22:20')
+  ]
+});
+
+/* ---------------- 저장소 어댑터 ---------------- */
+class LocalStore {
+  constructor() {
+    this.mode = 'local'; this.mem = {}; this.cb = { cfg: [], ses: [] };
+    try { this.bc = new BroadcastChannel('rh-entry'); this.bc.onmessage = e => this.fire(e.data); } catch (e) {}
+    addEventListener('storage', e => this.fire(e.key));
+  }
+  async init() {}
+  get(k, d) { if (k in this.mem) return this.mem[k]; try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  set(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); delete this.mem[k]; } catch (e) { this.mem[k] = v; }
+    try { this.bc && this.bc.postMessage(k); } catch (e) {}
+    this.fire(k);
+  }
+  fire(k) {
+    if (k === 'rh_cfg3') this.cb.cfg.forEach(f => f(this.get('rh_cfg3', null)));
+    if (k === 'rh_ses3') this.cb.ses.forEach(f => f(this.today()));
+  }
+  today() { return this.get('rh_ses3', []).filter(s => s.date === todayStr()); }
+  onConfig(f) { this.cb.cfg.push(f); f(this.get('rh_cfg3', null)); }
+  onSessions(f) { this.cb.ses.push(f); f(this.today()); }
+  saveConfig(c) { this.set('rh_cfg3', clone(c)); }
+  saveSession(s) { const l = this.get('rh_ses3', []); const i = l.findIndex(x => x.id === s.id); if (i < 0) l.push(clone(s)); else l[i] = clone(s); this.set('rh_ses3', l); }
+  removeSession(id) { this.set('rh_ses3', this.get('rh_ses3', []).filter(s => s.id !== id)); }
+}
+
+class FirebaseStore {
+  constructor(c) { this.mode = 'firebase'; this.c = c; }
+  async init() {
+    const v = '10.12.2';
+    await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`);
+    await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore-compat.js`);
+    firebase.initializeApp(this.c);
+    this.db = firebase.firestore();
+    try { await this.db.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
+  }
+  onConfig(f) { this.db.doc('entryGuide/config').onSnapshot(s => f(s.exists ? s.data() : null)); }
+  onSessions(f) { this.db.collection('entrySessions').where('date', '==', todayStr()).onSnapshot(q => f(q.docs.map(d => d.data()))); }
+  saveConfig(c) { return this.db.doc('entryGuide/config').set(clone(c)); }
+  saveSession(s) { return this.db.collection('entrySessions').doc(s.id).set(clone(s), { merge: true }); }
+  removeSession(id) { return this.db.collection('entrySessions').doc(id).delete(); }
+}
+
+/* ---------------- 상태 ---------------- */
+let store, cfg = null, sessions = [];
+let readyC = false, readyS = false;
+let route = (location.hash || '').slice(1) || 'home';
+let adminOk = false, adminTab = 'themes', selTheme = null;
+let soundOn = true, ac = null, pendingSave = false, saveTimer = null, dirty = false;
+const F = { theme: '', time: '', name: '', reserved: '2' };       // 카운터 팀 등록 폼
+const T = { sid: null, step: null };                                // 태블릿 진행 상태
+const $app = document.getElementById('app');
+
+const curTheme = () => cfg && (cfg.themes.find(t => t.id === selTheme) || cfg.themes[0]);
+const themeOf = s => cfg.themes.find(t => t.id === s.themeId);
+const mySession = () => sessions.find(s => s.id === T.sid);
+function parseTimes(str) {
+  const m = String(str || '').match(/\d{1,2}:\d{2}/g) || [];
+  return [...new Set(m.map(x => x.padStart(5, '0')))].sort();
+}
+function dayType() {
+  const o = cfg && cfg.dayOverride;
+  if (o && o.date === todayStr() && o.type) return o.type;
+  const d = new Date().getDay(); return (d === 0 || d === 6) ? 'weekend' : 'weekday';
+}
+const slotsOf = th => parseTimes(dayType() === 'weekend' ? th.timesWeekend : th.timesWeekday);
+
+function persist() {
+  pendingSave = true; clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { store.saveConfig(cfg); pendingSave = false; }, 500);
+}
+function patch(id, fields) {
+  const i = sessions.findIndex(s => s.id === id); if (i < 0) return;
+  const n = Object.assign({}, sessions[i], fields); sessions[i] = n; store.saveSession(n);
+}
+function toast(msg) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+function modal(html, setup) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = '<div class="box">' + html + '</div>'; document.body.appendChild(m); setup && setup(m); return m; }
+function confirmBox(msg, ok) {
+  const m = modal(`<div>${esc(msg)}</div><div class="row"><button class="btn" data-x="no">취소</button><button class="btn dark" data-x="ok">확인</button></div>`);
+  m.onclick = e => { const x = e.target.dataset.x; if (!x) return; m.remove(); if (x === 'ok') ok(); };
+}
+function askPin(ok) {
+  const m = modal(`<div style="font-weight:700;margin-bottom:.6rem">직원 PIN을 입력하세요</div><input class="in" type="password" inputmode="numeric" autocomplete="off" id="pinbox"><div class="row"><button class="btn" data-x="no">취소</button><button class="btn dark" data-x="ok">확인</button></div>`);
+  const inp = m.querySelector('input'); setTimeout(() => inp.focus(), 50);
+  const go = () => { if (inp.value === cfg.pin) { m.remove(); ok(); } else { inp.value = ''; toast('PIN이 맞지 않습니다'); } };
+  m.onclick = e => { const x = e.target.dataset.x; if (x === 'no') m.remove(); if (x === 'ok') go(); };
+  inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+function beep() {
+  try {
+    if (!soundOn || !ac) return;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = 880; g.gain.value = .18; o.connect(g); g.connect(ac.destination); o.start();
+    setTimeout(() => { o.frequency.value = 1175; }, 180); setTimeout(() => o.stop(), 460);
+  } catch (e) {}
+}
+addEventListener('pointerdown', () => {
+  try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {}
+}, { passive: true });
+
+/* ---------------- 화면: 홈 ---------------- */
+function viewHome() {
+  return `<div class="page"><h1>러시아워 입장안내</h1>
+  <p class="muted">${store.mode === 'local' ? '테스트 모드: 이 브라우저 안에서만 저장·동기화됩니다. 실제 매장 사용 전에 Firebase 연결이 필요합니다.' : '실시간 저장소(Firebase)에 연결되어 있습니다.'}</p>
+  <div class="cards3">
+    <a href="#tablet"><b>태블릿 (손님용)</b>시간 선택 → 정보·서명 → 안내 영상 → 소방벨 확인 → 힌트폰 안내 → OX 퀴즈</a>
+    <a href="#counter"><b>카운터</b>오늘 팀 등록 · 안내 완료 알림</a>
+    <a href="#admin"><b>관리자</b>테마별 안내 문구 · OX 문제 편집</a>
+  </div></div>`;
+}
+
+/* ---------------- 화면: 태블릿 ---------------- */
+const STEP_NAME = { info: '입장 정보', video: '안내 영상', bell: '소방벨', slides: '테마 안내', hint: '힌트폰', quiz: '퀴즈' };
+const FLOW = ['info', 'video', 'bell', 'slides', 'hint', 'quiz'];
+const quizList = th => [...(cfg.commonQuiz || []), ...th.quiz];
+const stepOk = (st, th) => st === 'info' || st === 'bell' || (st === 'video' && !!th.video) || (st === 'slides' && th.slides.length > 0) ||
+  (st === 'hint' && !!cfg.hint && cfg.hint.enabled !== false) || (st === 'quiz' && quizList(th).length > 0);
+function gHead(step) {
+  const cs = mySession() || {}, th = themeOf(cs);
+  const list = th ? FLOW.filter(x => stepOk(x, th)) : FLOW;
+  return `<div class="g-head"><div class="brand" data-hold="exit">러시아워 <small>${esc(th ? th.name + ' · ' + (cs.time || '') : '')}</small></div>
+  <div class="steps">${list.map((n, i) => `<span class="${n === step ? 'on' : ''}">${i + 1}. ${STEP_NAME[n]}</span>`).join('')}</div></div>`;
+}
+function advance() {
+  const s = mySession(), th = s && themeOf(s); if (!th) return;
+  const nx = FLOW.slice(FLOW.indexOf(T.step) + 1).find(x => stepOk(x, th));
+  if (!nx) return finish();
+  T.step = nx; T.idx = 0; T.qIdx = 0; T.qState = 'ask'; render();
+}
+function viewTablet() {
+  if (T.sid && !mySession()) { T.sid = null; T.step = null; }
+  if (!T.sid) return T.pickTheme ? viewPickTime() : viewPickTheme();
+  const s = mySession(), th = themeOf(s);
+  if (!th) { T.sid = null; return viewPickTheme(); }
+  if (T.step === 'info') return viewInfo(s, th);
+  if (T.step === 'video') return viewVideo(s, th);
+  if (T.step === 'bell') return viewBell();
+  if (T.step === 'slides') return viewSlide(th);
+  if (T.step === 'hint') return viewHint();
+  if (T.step === 'quiz') return viewQuiz(th);
+  return viewDone();
+}
+const rich = t => esc(t).replace(/\[([^\]]+)\]/g, '<b class="kw">$1</b>');
+const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+function viewVideo(s, th) {
+  return `<div class="g vid"><div class="vstage" id="vstage"><video id="gv" src="${esc(th.video)}" playsinline preload="auto" disablepictureinpicture></video>
+  ${T.vdone ? '' : `<div class="vcover" id="vcover"><div class="brand" data-hold="exit" style="position:absolute;top:1rem;left:2rem">러시아워 <small>${esc(th.name)} · ${esc(s.time || '')}</small></div>
+    <h2>안내 영상을 시청해 주세요</h2><p>소리가 나옵니다. 영상은 끝까지 보셔야 다음으로 넘어갈 수 있어요.<br>중간으로 건너뛸 수 없습니다.</p><button class="btn big" data-act="v-play">▶ 영상 시작</button></div>`}</div>
+  <div class="vbar"><i id="vbar"></i></div>
+  <div class="vfoot"><span id="vstat" class="muted2">영상을 끝까지 시청해 주세요</span><button class="btn" id="vnext" data-act="v-next" disabled>다음 ›</button></div></div>`;
+}
+function setupVideo() {
+  const v = document.getElementById('gv'); if (!v || v._ok) return; v._ok = true;
+  const bar = document.getElementById('vbar'), st = document.getElementById('vstat'), nb = document.getElementById('vnext');
+  let max = 0;
+  const fin = () => { T.vdone = true; if (nb) nb.disabled = false; if (st) st.textContent = '영상 시청 완료. 다음으로 넘어가 주세요.'; };
+  if (T.vdone) fin();
+  v.addEventListener('timeupdate', () => { if (!v.seeking && v.currentTime > max) max = v.currentTime; if (bar && v.duration) bar.style.width = (v.currentTime / v.duration * 100) + '%'; });
+  v.addEventListener('seeking', () => { if (v.currentTime > max + 0.5) v.currentTime = max; });
+  v.addEventListener('ended', fin);
+  v.addEventListener('error', () => {
+    const sc = document.getElementById('vstage'); if (!sc) return;
+    sc.innerHTML = '<div class="vcover"><h2>영상을 불러오지 못했습니다</h2><p>직원에게 알려 주세요.</p><button class="btn ghost" data-act="v-skip">직원용 · 건너뛰기 (PIN)</button></div>';
+  });
+}
+function viewBell() {
+  return `<div class="g bellp">${gHead('bell')}<div class="g-main"><div class="bellbox"><div class="icon dont">✕</div><h2>소방벨은 절대 누르지 않습니다</h2>
+  <p>화면 속 사진과 같은 소방 장비는 테마와 관계없는 실제 소방 설비예요.<br>누르면 화재 경보가 울리고 건물 전체에 피해가 생기며,<br><b>테마가 즉시 종료되고 환불되지 않습니다.</b></p>
+  <button class="btn red big" data-act="bell-ok">절대 누르지 않겠습니다</button></div></div></div>`;
+}
+function hintBody() {
+  const h = cfg.hint;
+  return `<div class="hp"><div class="pcard"><h3>${esc(h.hintTitle)}</h3><div class="ps">${esc(h.hintSub)}</div><ol>${lines(h.hintSteps).map(x => `<li>${rich(x)}</li>`).join('')}</ol></div>
+  <div class="pcard"><h3>${esc(h.sessionTitle)}</h3><div class="ps">${esc(h.sessionSub)}</div><ul>${lines(h.sessionSteps).map(x => `<li>${rich(x)}</li>`).join('')}</ul></div>
+  ${h.note ? `<div class="note">${rich(h.note)}</div>` : ''}
+  <div class="rules">${lines(h.rules).map(x => `<span>✕ ${esc(x)}</span>`).join('')}</div></div>`;
+}
+function viewHint() {
+  return `<div class="g">${gHead('hint')}<div class="g-main">${hintBody()}</div>
+  <div class="g-foot"><span class="muted2" style="align-self:center">안내가 끝난 뒤에도 입장 대기 중에 이 화면을 다시 볼 수 있어요</span><button class="btn" data-act="hint-ok">확인했습니다 ›</button></div></div>`;
+}
+function viewPickTheme() {
+  const resume = sessions.filter(s => s.status === 'entered').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  return `<div class="g"><div class="g-head"><div class="brand" data-hold="exit">러시아워 <small>입장안내</small></div><button class="btn ghost sm" data-act="fs">전체화면</button></div>
+  <div class="g-main col"><h2>입장하실 테마를 선택해 주세요</h2><p class="sub">예약하신 테마를 눌러 주세요.</p>
+  <div class="themes">${cfg.themes.map(t => `<button class="tcard" data-act="pick-theme" data-id="${t.id}">${esc(t.name)}${t.sample ? '<span class="badge-s">샘플</span>' : ''}</button>`).join('')}</div>
+  ${resume.length ? `<h3>안내 진행 중인 팀 (이어하기)</h3><div class="tlist">${resume.map(s => `<button class="trow" data-act="start" data-id="${s.id}"><span class="t">${esc(s.time)}</span><span>${esc(s.themeName)}</span><span>${esc(s.teamName || '')}</span><span></span><span class="st">이어하기 ›</span></button>`).join('')}</div>` : ''}
+  </div></div>`;
+}
+function viewPickTime() {
+  const th = cfg.themes.find(t => t.id === T.pickTheme);
+  if (!th) { T.pickTheme = null; return viewPickTheme(); }
+  const slots = slotsOf(th), taken = new Set(sessions.filter(s => s.themeId === th.id).map(s => s.time));
+  return `<div class="g"><div class="g-head"><div class="brand" data-hold="exit">러시아워 <small>${esc(th.name)}</small></div><span class="muted2">오늘 ${dayType() === 'weekend' ? '주말' : '평일'} 시간표</span></div>
+  <div class="g-main col"><h2>예약하신 시간을 선택해 주세요</h2><p class="sub">이미 다른 팀이 등록한 시간은 선택할 수 없습니다.</p>
+  ${slots.length ? `<div class="slots">${slots.map(t => `<button class="slot" data-act="pick-time" data-t="${t}" ${taken.has(t) ? 'disabled' : ''}>${t}${taken.has(t) ? '<small>등록됨</small>' : ''}</button>`).join('')}</div>`
+    : '<div class="empty">시간표가 비어 있습니다.<br>관리자 화면에서 시간표를 입력해 주세요.</div>'}</div>
+  <div class="g-foot"><button class="btn ghost" data-act="pick-back">‹ 테마 다시 선택</button><span></span></div></div>`;
+}
+function infoValid(th) {
+  const d = T.phone.replace(/\D/g, '');
+  return T.headcount >= th.min && T.headcount <= th.max && T.name.trim().length >= 2 && /^01\d{8,9}$/.test(d) &&
+    cfg.consents.filter(c => c.required).every(c => T.checks[c.id]) && (cfg.requireSignature === false || !!T.sig);
+}
+const consentsDone = () => cfg.consents.filter(c => c.required).every(c => T.checks[c.id]);
+function updateNext() {
+  const b = document.getElementById('info-next'), s = mySession(); if (!b || !s) return;
+  const th = themeOf(s); if (th) b.disabled = !infoValid(th);
+}
+function viewInfo(s, th) {
+  return `<div class="g">${gHead('info')}<div class="g-main"><div class="cols">
+  <section><h2>입장 인원</h2><p class="sub">오늘 함께 입장하는 인원을 선택해 주세요.</p>
+    <div class="stepper"><button class="rbtn" data-act="hc-dec" aria-label="줄이기">−</button><div class="num" id="hc">${T.headcount}</div><button class="rbtn" data-act="hc-inc" aria-label="늘리기">+</button></div>
+    <p class="hint">입장 가능 인원 ${th.min}~${th.max}명${s.reserved ? ` · 예약 ${s.reserved}명` : ''}</p></section>
+  <section><div class="field"><label>대표자 이름</label><input data-bind="name" value="${esc(T.name)}" autocomplete="off" placeholder="이름"></div>
+    <div class="field"><label>연락처</label><input data-bind="phone" value="${esc(T.phone)}" inputmode="numeric" autocomplete="off" placeholder="010-0000-0000"></div>
+    ${cfg.consents.map(c => {
+      const tag = c.required ? '<span class="req">[필수]</span>' : '<span class="req">[선택]</span>';
+      if (c.detail) return `<button type="button" class="chk rd ${T.checks[c.id] ? 'ok' : ''}" data-act="read" data-id="${c.id}"><span class="box">${T.checks[c.id] ? '✓' : ''}</span><span>${tag}${esc(c.text)}<em>${T.checks[c.id] ? '다시 보기' : '눌러서 끝까지 읽어 주세요 ›'}</em></span></button>`;
+      return `<label class="chk"><input type="checkbox" data-bind="chk" data-id="${c.id}" ${T.checks[c.id] ? 'checked' : ''}><span>${tag}${esc(c.text)}</span></label>`;
+    }).join('')}
+    ${cfg.requireSignature === false ? '' : `<button type="button" class="chk rd ${T.sig ? 'ok' : ''}" data-act="sign"><span class="box">${T.sig ? '✓' : ''}</span><span><span class="req">[필수]</span>대표자 서명<em>${T.sig ? '다시 서명하기' : '눌러서 손가락으로 서명해 주세요 ›'}</em></span></button>`}
+  </section></div></div>
+  <div class="g-foot"><button class="btn ghost" data-act="info-back">‹ 처음으로</button><button class="btn" id="info-next" data-act="info-next" ${infoValid(th) ? '' : 'disabled'}>다음 ›</button></div></div>`;
+}
+const SL = { dont: { tag: '하지 마세요', icon: '✕' }, do: { tag: '이렇게 하세요', icon: '○' }, info: { tag: '안내', icon: '!' } };
+function viewSlide(th) {
+  const sl = th.slides[T.idx], m = SL[sl.type] || SL.info, n = th.slides.length;
+  return `<div class="g">${gHead('slides')}<div class="bar"><i style="width:${(T.idx + 1) / n * 100}%"></i></div>
+  <div class="g-main"><div class="slide"><div class="icon ${sl.type}">${m.icon}</div><div class="tag ${sl.type}">${m.tag}</div>
+  <h2>${esc(sl.title)}</h2><p>${esc(sl.body)}</p></div></div>
+  <div class="g-foot"><button class="btn ghost" data-act="slide-prev" ${T.idx === 0 ? 'style="visibility:hidden"' : ''}>‹ 이전</button>
+  <span style="align-self:center;opacity:.7;font-size:1.1rem">${T.idx + 1} / ${n}</span><button class="btn" data-act="slide-next">확인했습니다 ›</button></div></div>`;
+}
+function viewQuiz(th) {
+  const ql = quizList(th), q = ql[T.qIdx], n = ql.length;
+  let fb = '', foot = '';
+  if (T.qState === 'right') { fb = `<div class="fb right"><b>정답입니다!</b>${esc(q.explain)}</div>`; foot = `<button class="btn" data-act="q-next">${T.qIdx + 1 < n ? '다음 문제 ›' : '완료 ›'}</button>`; }
+  if (T.qState === 'wrong') { fb = `<div class="fb wrong"><b>아쉬워요, 다시 풀어 보세요</b>${esc(q.explain)}</div>`; foot = `<button class="btn" data-act="q-retry">다시 풀기</button>`; }
+  return `<div class="g">${gHead('quiz')}<div class="g-main"><div class="quiz"><div class="tag">퀴즈 ${T.qIdx + 1} / ${n}</div>
+  <div class="q">${esc(q.q)}</div>
+  ${T.qState === 'ask' ? `<div class="oxrow"><button class="ox o" data-act="ox" data-v="O">O</button><button class="ox x" data-act="ox" data-v="X">X</button></div>` : fb}</div></div>
+  <div class="g-foot"><span></span>${foot || '<span></span>'}</div></div>`;
+}
+function viewDone() {
+  const cs = mySession() || {};
+  return `<div class="g"><div class="g-head"><div class="brand" data-hold="exit">러시아워 <small>입장 대기</small></div><span class="okchip">✓ 안내 완료</span></div>
+  <div class="g-main col"><div class="waitnote">직원이 입장시켜 드릴 때까지 아래 내용을 다시 확인해 주세요.</div>${cfg.hint && cfg.hint.enabled !== false ? hintBody() : ''}</div>
+  <div class="g-foot"><span class="muted2" style="align-self:center">즐거운 시간 되세요!</span><button class="btn ghost sm" data-act="staff-exit">직원용 · 안내 마치기</button></div></div>`;
+}
+
+function claimSlot(themeId, time) {
+  const th = cfg.themes.find(t => t.id === themeId); if (!th) return;
+  if (sessions.some(s => s.themeId === themeId && s.time === time)) { toast('이미 등록된 시간입니다'); render(); return; }
+  const s = { id: uid(), date: todayStr(), themeId, themeName: th.name, time, teamName: '', status: 'wait', createdAt: Date.now() };
+  sessions.push(s); store.saveSession(s); T.pickTheme = null; startFlow(s.id);
+}
+function openReader(id) {
+  const c = cfg.consents.find(x => x.id === id); if (!c) return;
+  const m = document.createElement('div'); m.className = 'g reader';
+  m.innerHTML = `<div class="g-head"><div class="brand">${esc(c.text)}</div><button class="btn ghost sm" data-r="close">닫기</button></div>
+  <div class="rbody"><div class="rtext">${c.sample ? '<div class="rsample">※ 샘플 문구입니다. 관리자 화면에서 실제 안내문으로 바꿔 주세요.</div>' : ''}${esc(c.detail)}</div></div>
+  <div class="g-foot"><span class="rhint">아래로 끝까지 내려서 읽어 주세요 ↓</span><button class="btn" data-r="ok" disabled>읽었습니다 · 동의합니다</button></div>`;
+  document.body.appendChild(m);
+  const body = m.querySelector('.rbody'), ok = m.querySelector('[data-r=ok]'), hint = m.querySelector('.rhint');
+  const check = () => { if (body.scrollHeight - body.scrollTop - body.clientHeight < 16) { ok.disabled = false; hint.textContent = '끝까지 읽으셨습니다'; } };
+  body.addEventListener('scroll', check); setTimeout(check, 60);
+  m.addEventListener('click', e => {
+    const x = e.target.dataset.r; if (!x) return;
+    if (x === 'ok' && !ok.disabled) { T.checks[id] = true; m.remove(); render(); }
+    if (x === 'close') m.remove();
+  });
+}
+function openSign() {
+  const m = document.createElement('div'); m.className = 'g reader';
+  m.innerHTML = `<div class="g-head"><div class="brand">대표자 서명</div><button class="btn ghost sm" data-r="close">닫기</button></div>
+  <div class="g-main col" style="align-items:center;justify-content:center"><p class="sub">${esc(T.name)} 님, 아래 칸에 손가락으로 서명해 주세요.</p>
+  <canvas class="sigc" width="1000" height="360"></canvas></div>
+  <div class="g-foot"><button class="btn ghost" data-r="clear">지우기</button><button class="btn" data-r="ok" disabled>서명 완료</button></div>`;
+  document.body.appendChild(m);
+  const c = m.querySelector('canvas'), ctx = c.getContext('2d'), ok = m.querySelector('[data-r=ok]');
+  ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0f1b3d';
+  let drawing = false, pts = 0;
+  const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.addEventListener('pointerdown', e => { drawing = true; c.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + .1, y + .1); ctx.stroke(); });
+  c.addEventListener('pointermove', e => { if (!drawing) return; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); if (++pts > 25) ok.disabled = false; });
+  ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, () => { drawing = false; }));
+  m.addEventListener('click', e => {
+    const x = e.target.dataset.r; if (!x) return;
+    if (x === 'clear') { ctx.clearRect(0, 0, c.width, c.height); pts = 0; ok.disabled = true; }
+    if (x === 'close') m.remove();
+    if (x === 'ok' && !ok.disabled) { T.sig = c.toDataURL('image/png'); m.remove(); render(); }
+  });
+}
+function startFlow(id) {
+  const s = sessions.find(x => x.id === id); if (!s) return;
+  const th = themeOf(s); const min = th ? th.min : 1;
+  Object.assign(T, { sid: id, step: 'info', idx: 0, qIdx: 0, qState: 'ask', wrong: 0,
+    headcount: Math.min(Math.max(s.reserved || min, min), th ? th.max : 20), name: '', phone: '', checks: {}, sig: '', vdone: false, bellAck: false });
+  render();
+}
+function finish() {
+  const sid = T.sid;
+  patch(sid, { status: 'done', doneAt: Date.now(), quizWrong: T.wrong || 0, bellAck: !!T.bellAck, ack: false });
+  T.step = 'done'; render();
+  setTimeout(() => { if (T.sid === sid && T.step === 'done') { T.sid = null; T.step = null; render(); } }, 20 * 60 * 1000);
+}
+
+/* ---------------- 화면: 카운터 ---------------- */
+const STATUS = { wait: '대기', entered: '안내 중', done: '안내 완료' };
+function viewCounter() {
+  const list = [...sessions].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const pend = list.filter(s => s.status === 'done' && !s.ack);
+  if (!F.theme && cfg.themes[0]) F.theme = cfg.themes[0].id;
+  const diff = s => s.headcount && s.reserved && s.headcount !== s.reserved;
+  return `<div class="page"><div class="bar-top"><h1 style="margin:0">카운터 · 오늘 ${list.length}팀</h1>
+  <div><select class="in" style="width:auto;display:inline-block;padding:.3rem .5rem" data-bind="dayov" title="오늘 적용할 시간표"><option value="auto" ${!(cfg.dayOverride && cfg.dayOverride.date === todayStr()) ? 'selected' : ''}>시간표: 자동(${dayType() === 'weekend' ? '주말' : '평일'})</option><option value="weekday" ${cfg.dayOverride && cfg.dayOverride.date === todayStr() && cfg.dayOverride.type === 'weekday' ? 'selected' : ''}>오늘은 평일 시간표</option><option value="weekend" ${cfg.dayOverride && cfg.dayOverride.date === todayStr() && cfg.dayOverride.type === 'weekend' ? 'selected' : ''}>오늘은 주말 시간표</option></select> <button class="btn sm" data-act="sound">${soundOn ? '🔔 알림음 켜짐' : '🔕 알림음 꺼짐'}</button> <a class="sm" href="#home">처음으로</a></div></div>
+  ${pend.map(s => `<div class="alert"><div><b>${esc(s.themeName)} · ${esc(s.teamName || '(입력 중)')}</b> 입장 안내 완료
+    <div style="opacity:.85;font-size:.95rem">입장 ${s.headcount}명 · 대표 ${esc(s.rep && s.rep.name)} (${esc(s.rep && s.rep.phone)})${diff(s) ? ` · <span style="color:#ffd98a">⚠ 예약 ${s.reserved}명과 다름</span>` : ''}</div></div>
+    <button class="btn light" data-act="ack" data-id="${s.id}">확인</button></div>`).join('')}
+  <details class="card"><summary style="cursor:pointer;font-weight:700">팀 직접 추가 (손님 입력 없이 등록할 때)</summary><div class="addf" style="margin-top:.7rem">
+    <div><label>테마</label><select class="in" data-bind="F" data-k="theme">${cfg.themes.map(t => `<option value="${t.id}" ${F.theme === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
+    <div><label>시간</label><input class="in" type="time" data-bind="F" data-k="time" value="${esc(F.time)}"></div>
+    <div><label>예약자명</label><input class="in" data-bind="F" data-k="name" value="${esc(F.name)}" placeholder="예약자명"></div>
+    <div><label>예약 인원</label><input class="in" type="number" min="1" max="20" data-bind="F" data-k="reserved" value="${esc(F.reserved)}"></div>
+    <button class="btn dark" data-act="addteam">팀 등록</button></div></details>
+  ${list.map(s => `<div class="rowt ${s.status}"><div class="ct">${esc(s.time)}</div>
+    <div><b>${esc(s.themeName)}</b> · ${esc(s.teamName || '(입력 중)')}
+      <div class="muted sm">${s.reserved ? `예약 ${s.reserved}명` : ''}${s.status !== 'wait' && s.headcount ? `${s.reserved ? ' → ' : ''}입장 ${s.headcount}명${diff(s) ? ' <span class="warn">⚠ 예약과 다름</span>' : ''} · 대표 ${esc(s.rep && s.rep.name)} ${esc(s.rep && s.rep.phone)}${s.signature ? ` <img class="sigimg" alt="서명" src="${s.signature}">` : ''}` : (s.status === 'wait' ? '손님이 입력 중' : '')}</div></div>
+    <span class="chip ${s.status}">${STATUS[s.status] || ''}</span><button class="btn sm danger" data-act="del" data-id="${s.id}">삭제</button></div>`).join('')
+    || '<p class="muted">오늘 등록된 팀이 없습니다. 위에서 팀을 등록해 주세요.</p>'}
+  </div>`;
+}
+
+/* ---------------- 화면: 관리자 ---------------- */
+function viewAdmin() {
+  if (!adminOk) return `<div class="page narrow"><h1>관리자</h1><div class="card"><label class="lbl">PIN</label>
+    <input class="in" id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"><p></p><button class="btn dark" data-act="pin-submit">열기</button></div>
+    <p class="muted sm">처음 PIN은 0000입니다. 열린 뒤 ‘공통 설정’에서 바꿔 주세요.</p><a href="#home">← 처음으로</a></div>`;
+  return `<div class="page"><div class="bar-top"><h1 style="margin:0">관리자</h1><a class="sm" href="#home">처음으로</a></div>
+  <div class="tabs"><button class="${adminTab === 'themes' ? 'on' : ''}" data-act="tab" data-t="themes">테마 · 안내 · 퀴즈</button><button class="${adminTab === 'settings' ? 'on' : ''}" data-act="tab" data-t="settings">공통 설정</button></div>
+  ${adminTab === 'themes' ? adminThemes() : adminSettings()}</div>`;
+}
+function adminThemes() {
+  const t = curTheme();
+  if (!t) return `<div class="card">테마가 없습니다.<p></p><button class="btn dark" data-act="theme-add">+ 테마 추가</button></div>`;
+  const types = v => ['dont:하지 마세요', 'do:이렇게 하세요', 'info:안내'].map(o => { const [k, l] = o.split(':'); return `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`; }).join('');
+  return `<div class="adm"><div class="side">${cfg.themes.map(x => `<button class="${x.id === t.id ? 'on' : ''}" data-act="theme-sel" data-id="${x.id}">${esc(x.name)}${x.sample ? ' (샘플)' : ''}</button>`).join('')}
+    <button data-act="theme-add">+ 테마 추가</button></div>
+  <div>
+   <div class="card"><div class="grid2"><div><label class="lbl">테마 이름</label><input class="in" data-bind="th" data-k="name" value="${esc(t.name)}"></div>
+     <div class="grid2"><div><label class="lbl">최소 인원</label><input class="in" type="number" min="1" data-bind="th" data-k="min" value="${t.min}"></div><div><label class="lbl">최대 인원</label><input class="in" type="number" min="1" data-bind="th" data-k="max" value="${t.max}"></div></div></div>
+     <label class="lbl" style="margin-top:.7rem">안내 영상 파일 (이 앱과 같은 폴더의 파일 이름 · 예: guide.mp4 · 비우면 영상 단계를 건너뜀)</label><input class="in" data-bind="th" data-k="video" value="${esc(t.video || '')}">
+     <label style="display:block;margin-top:.7rem"><input type="checkbox" data-bind="th" data-k="sample" ${t.sample ? 'checked' : ''}> 샘플 내용 (태블릿 목록에 ‘샘플’ 표시 · 실제 문구로 고친 뒤 해제)</label>
+     <div class="grid2" style="margin-top:.7rem"><div><label class="lbl">평일 시간표 (공백·쉼표·줄바꿈으로 구분 / 예: 10:30 12:00 13:30)</label><textarea class="in" data-bind="th" data-k="timesWeekday">${esc(t.timesWeekday || '')}</textarea></div>
+       <div><label class="lbl">주말·공휴일 시간표</label><textarea class="in" data-bind="th" data-k="timesWeekend">${esc(t.timesWeekend || '')}</textarea></div></div>
+     <p class="muted sm">공휴일은 카운터 화면 위쪽 ‘시간표’ 선택에서 오늘만 주말 시간표로 바꿀 수 있습니다.</p>
+     <p><button class="btn danger sm" data-act="theme-del">이 테마 삭제</button></p></div>
+   <h2>입장 안내 (한 장씩 확인 버튼)</h2>
+   ${t.slides.map((s, i) => `<div class="item"><div class="top"><b>${i + 1}</b><select class="in" data-bind="sl" data-i="${i}" data-k="type">${types(s.type)}</select><span class="sp"></span>
+     <button class="btn sm" data-act="sl-up" data-i="${i}">↑</button><button class="btn sm" data-act="sl-down" data-i="${i}">↓</button><button class="btn sm danger" data-act="sl-del" data-i="${i}">삭제</button></div>
+     <label class="lbl">제목</label><input class="in" data-bind="sl" data-i="${i}" data-k="title" value="${esc(s.title)}">
+     <label class="lbl">설명</label><textarea class="in" data-bind="sl" data-i="${i}" data-k="body">${esc(s.body)}</textarea></div>`).join('')}
+   <button class="btn" data-act="sl-add">+ 안내 추가</button>
+   <h2>OX 퀴즈 (모두 맞춰야 안내 완료)</h2>
+   ${t.quiz.map((q, i) => `<div class="item"><div class="top"><b>${i + 1}</b><select class="in" data-bind="qz" data-i="${i}" data-k="a"><option value="O" ${q.a === 'O' ? 'selected' : ''}>정답 O</option><option value="X" ${q.a === 'X' ? 'selected' : ''}>정답 X</option></select><span class="sp"></span>
+     <button class="btn sm danger" data-act="qz-del" data-i="${i}">삭제</button></div>
+     <label class="lbl">문제</label><textarea class="in" data-bind="qz" data-i="${i}" data-k="q">${esc(q.q)}</textarea>
+     <label class="lbl">해설 (정답·오답 때 모두 보임)</label><textarea class="in" data-bind="qz" data-i="${i}" data-k="explain">${esc(q.explain)}</textarea></div>`).join('')}
+   <button class="btn" data-act="qz-add">+ 문제 추가</button></div></div>`;
+}
+function adminSettings() {
+  return `<div class="card"><h2 style="margin-top:0">직원 PIN</h2><p class="muted sm">관리자 열기, 태블릿 손님 화면에서 직원 화면으로 나갈 때(상단 ‘러시아워’ 글자를 길게 누름) 사용합니다. 숫자 4~8자리.</p>
+   <input class="in" style="max-width:12rem" data-bind="pinset" value="${esc(cfg.pin)}" inputmode="numeric"></div>
+  <div class="card"><h2 style="margin-top:0">대표자 서명</h2><label><input type="checkbox" data-bind="sigreq" ${cfg.requireSignature === false ? '' : 'checked'}> 규정 동의 후 대표자 손가락 서명을 받습니다 (서명 이미지가 팀 기록에 저장됨)</label></div>
+  <div class="card"><h2 style="margin-top:0">힌트폰 · 세션 안내 (한 화면)</h2><p class="muted sm">안내 중 한 번, 그리고 안내가 끝난 뒤 입장 대기 화면에 계속 보입니다. 줄바꿈으로 항목을 나누고, [대괄호] 안의 글자는 노란색으로 강조됩니다.</p>
+   <label><input type="checkbox" data-bind="hint" data-k="enabled" ${cfg.hint.enabled === false ? '' : 'checked'}> 이 화면 사용</label>
+   <div class="grid2"><div><label class="lbl">힌트 앱 제목</label><input class="in" data-bind="hint" data-k="hintTitle" value="${esc(cfg.hint.hintTitle)}"></div><div><label class="lbl">힌트 앱 위치 설명</label><input class="in" data-bind="hint" data-k="hintSub" value="${esc(cfg.hint.hintSub)}"></div></div>
+   <label class="lbl">힌트 앱 안내 (한 줄이 한 항목)</label><textarea class="in" style="min-height:7rem" data-bind="hint" data-k="hintSteps">${esc(cfg.hint.hintSteps)}</textarea>
+   <div class="grid2"><div><label class="lbl">세션 앱 제목</label><input class="in" data-bind="hint" data-k="sessionTitle" value="${esc(cfg.hint.sessionTitle)}"></div><div><label class="lbl">세션 앱 위치 설명</label><input class="in" data-bind="hint" data-k="sessionSub" value="${esc(cfg.hint.sessionSub)}"></div></div>
+   <label class="lbl">세션 안내 (한 줄이 한 항목)</label><textarea class="in" style="min-height:5rem" data-bind="hint" data-k="sessionSteps">${esc(cfg.hint.sessionSteps)}</textarea>
+   <label class="lbl">강조 문구 (빨간 띠)</label><textarea class="in" data-bind="hint" data-k="note">${esc(cfg.hint.note)}</textarea>
+   <label class="lbl">금지 사항 (한 줄이 한 항목)</label><textarea class="in" data-bind="hint" data-k="rules">${esc(cfg.hint.rules)}</textarea></div>
+  <div class="card"><h2 style="margin-top:0">공통 OX 퀴즈 (모든 테마의 맨 앞에 출제 · 소방벨 문제를 첫 번째로)</h2>
+   ${cfg.commonQuiz.map((q, i) => `<div class="item"><div class="top"><b>${i + 1}</b><select class="in" data-bind="cq" data-i="${i}" data-k="a"><option value="O" ${q.a === 'O' ? 'selected' : ''}>정답 O</option><option value="X" ${q.a === 'X' ? 'selected' : ''}>정답 X</option></select><span class="sp"></span>
+     <button class="btn sm" data-act="cq-up" data-i="${i}">↑</button><button class="btn sm" data-act="cq-down" data-i="${i}">↓</button><button class="btn sm danger" data-act="cq-del" data-i="${i}">삭제</button></div>
+     <label class="lbl">문제</label><textarea class="in" data-bind="cq" data-i="${i}" data-k="q">${esc(q.q)}</textarea>
+     <label class="lbl">해설</label><textarea class="in" data-bind="cq" data-i="${i}" data-k="explain">${esc(q.explain)}</textarea></div>`).join('')}
+   <button class="btn" data-act="cq-add">+ 문제 추가</button></div>
+  <div class="card"><h2 style="margin-top:0">동의 문구</h2>
+   ${cfg.consents.map((c, i) => `<div class="item"><label class="lbl">체크 문구 (태블릿에 보이는 한 줄)</label><textarea class="in" data-bind="cs" data-i="${i}" data-k="text">${esc(c.text)}</textarea>
+     <label class="lbl">안내문 전문 (입력하면 손님이 끝까지 읽어야 체크됨 · 비우면 바로 체크)</label><textarea class="in" style="min-height:9rem" data-bind="cs" data-i="${i}" data-k="detail">${esc(c.detail || '')}</textarea>
+     <div class="top" style="margin:.5rem 0 0"><label><input type="checkbox" data-bind="cs" data-i="${i}" data-k="required" ${c.required ? 'checked' : ''}> 필수</label> <label><input type="checkbox" data-bind="cs" data-i="${i}" data-k="sample" ${c.sample ? 'checked' : ''}> 샘플 문구(손님 화면에 샘플 안내가 표시됨)</label><span class="sp"></span><button class="btn sm danger" data-act="cs-del" data-i="${i}">삭제</button></div></div>`).join('')}
+   <button class="btn" data-act="cs-add">+ 문구 추가</button></div>
+  <div class="card"><h2 style="margin-top:0">데이터</h2><p class="muted sm">저장소: ${store.mode === 'local' ? '이 브라우저(테스트용)' : 'Firebase'}</p>
+   <button class="btn danger" data-act="reset-today">오늘 팀 기록 모두 삭제</button></div>`;
+}
+
+/* ---------------- 렌더 ---------------- */
+function render() {
+  document.body.dataset.route = route; document.documentElement.dataset.route = route; dirty = false;
+  if (!(readyC && readyS) || !cfg) { $app.innerHTML = '<div class="boot">불러오는 중…</div>'; return; }
+  if (route === 'tablet') $app.innerHTML = viewTablet();
+  else if (route === 'counter') $app.innerHTML = viewCounter();
+  else if (route === 'admin') $app.innerHTML = viewAdmin();
+  else $app.innerHTML = viewHome();
+  if (route === 'tablet' && T.sid && T.step === 'video') setupVideo();
+  if (route === 'tablet') { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} }
+}
+function softRender() {
+  if (route === 'tablet' && T.sid && T.step !== 'done') return;
+  const a = document.activeElement;
+  if ((route === 'admin' || route === 'counter') && a && $app.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { dirty = true; return; }
+  render();
+}
+addEventListener('hashchange', () => { route = (location.hash || '').slice(1) || 'home'; render(); });
+$app.addEventListener('focusout', () => { if (dirty) setTimeout(() => { const a = document.activeElement; if (!(a && $app.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render(); }, 80); });
+
+/* ---------------- 동작 ---------------- */
+const ACT = {
+  fs() { try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {} },
+  start(el) { startFlow(el.dataset.id); },
+  'pick-theme'(el) { T.pickTheme = el.dataset.id; render(); },
+  'pick-back'() { T.pickTheme = null; render(); },
+  'pick-time'(el) { claimSlot(T.pickTheme, el.dataset.t); },
+  read(el) {
+    if (T.name.trim().length < 2 || !/^01\d{8,9}$/.test(T.phone.replace(/\D/g, ''))) return toast('이름과 연락처를 먼저 입력해 주세요');
+    openReader(el.dataset.id);
+  },
+  sign() {
+    if (!consentsDone()) return toast('안전수칙에 먼저 동의해 주세요');
+    openSign();
+  },
+  'info-back'() {
+    const s = mySession();
+    if (s && s.status === 'wait') { sessions = sessions.filter(x => x.id !== s.id); store.removeSession(s.id); }
+    T.sid = null; T.step = null; T.pickTheme = null; render();
+  },
+  'hc-dec'() { const th = themeOf(mySession()); if (T.headcount > th.min) { T.headcount--; document.getElementById('hc').textContent = T.headcount; updateNext(); } },
+  'hc-inc'() { const th = themeOf(mySession()); if (T.headcount < th.max) { T.headcount++; document.getElementById('hc').textContent = T.headcount; updateNext(); } },
+  'info-next'() {
+    const s = mySession(), th = themeOf(s); if (!infoValid(th)) return;
+    const consents = {}; cfg.consents.forEach(c => { consents[c.id] = !!T.checks[c.id]; });
+    patch(s.id, { status: 'entered', teamName: T.name.trim(), headcount: T.headcount, rep: { name: T.name.trim(), phone: fmtPhone(T.phone) }, consents, signature: cfg.requireSignature === false ? '' : T.sig, enteredAt: Date.now() });
+    advance();
+  },
+  'slide-next'() { const th = themeOf(mySession()); if (T.idx + 1 < th.slides.length) { T.idx++; render(); } else advance(); },
+  'v-play'() { const v = document.getElementById('gv'); if (!v) return; v.play().then(() => { const c = document.getElementById('vcover'); c && c.remove(); }).catch(() => toast('재생할 수 없습니다. 직원에게 알려 주세요')); },
+  'v-next'() { if (T.vdone) advance(); },
+  'v-skip'() { askPin(() => { T.vdone = true; advance(); }); },
+  'bell-ok'() { T.bellAck = true; advance(); },
+  'hint-ok'() { advance(); },
+  'staff-exit'() { askPin(() => { T.sid = null; T.step = null; render(); }); },
+  'slide-prev'() { if (T.idx > 0) { T.idx--; render(); } },
+  ox(el) { const th = themeOf(mySession()), q = quizList(th)[T.qIdx]; if (el.dataset.v === q.a) T.qState = 'right'; else { T.qState = 'wrong'; T.wrong = (T.wrong || 0) + 1; } render(); },
+  'q-retry'() { T.qState = 'ask'; render(); },
+  'q-next'() { const th = themeOf(mySession()); if (T.qIdx + 1 < quizList(th).length) { T.qIdx++; T.qState = 'ask'; render(); } else finish(); },
+  sound() { soundOn = !soundOn; if (soundOn) beep(); render(); },
+  ack(el) { patch(el.dataset.id, { ack: true }); render(); },
+  del(el) { const id = el.dataset.id; confirmBox('이 팀을 삭제할까요?', () => { sessions = sessions.filter(s => s.id !== id); store.removeSession(id); render(); }); },
+  addteam() {
+    const th = cfg.themes.find(t => t.id === F.theme);
+    if (!th) return toast('테마를 선택해 주세요');
+    if (!F.time) return toast('시간을 입력해 주세요');
+    const n = parseInt(F.reserved) || 0; if (n < 1) return toast('예약 인원을 입력해 주세요');
+    const s = { id: uid(), date: todayStr(), themeId: th.id, themeName: th.name, time: F.time, teamName: F.name.trim(), reserved: n, status: 'wait', createdAt: Date.now() };
+    sessions.push(s); store.saveSession(s); F.name = ''; render(); toast('팀을 등록했습니다');
+  },
+  'pin-submit'() { const v = document.getElementById('pin').value; if (v === cfg.pin) { adminOk = true; render(); } else toast('PIN이 맞지 않습니다'); },
+  tab(el) { adminTab = el.dataset.t; render(); },
+  'theme-sel'(el) { selTheme = el.dataset.id; render(); },
+  'theme-add'() { const t = { id: uid(), name: '새 테마', min: 2, max: 6, sample: false, timesWeekday: '', timesWeekend: '', slides: [], quiz: [] }; cfg.themes.push(t); selTheme = t.id; persist(); render(); },
+  'theme-del'() { const t = curTheme(); confirmBox(`‘${t.name}’ 테마를 삭제할까요? (이미 등록된 팀은 안내를 시작할 수 없게 됩니다)`, () => { cfg.themes = cfg.themes.filter(x => x.id !== t.id); selTheme = null; persist(); render(); }); },
+  'sl-add'() { curTheme().slides.push({ id: uid(), type: 'dont', title: '', body: '' }); persist(); render(); },
+  'sl-del'(el) { curTheme().slides.splice(+el.dataset.i, 1); persist(); render(); },
+  'sl-up'(el) { const a = curTheme().slides, i = +el.dataset.i; if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; persist(); render(); } },
+  'sl-down'(el) { const a = curTheme().slides, i = +el.dataset.i; if (i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; persist(); render(); } },
+  'qz-add'() { curTheme().quiz.push({ id: uid(), q: '', a: 'O', explain: '' }); persist(); render(); },
+  'qz-del'(el) { curTheme().quiz.splice(+el.dataset.i, 1); persist(); render(); },
+  'cq-add'() { cfg.commonQuiz.push({ id: uid(), q: '', a: 'O', explain: '' }); persist(); render(); },
+  'cq-del'(el) { cfg.commonQuiz.splice(+el.dataset.i, 1); persist(); render(); },
+  'cq-up'(el) { const a = cfg.commonQuiz, i = +el.dataset.i; if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; persist(); render(); } },
+  'cq-down'(el) { const a = cfg.commonQuiz, i = +el.dataset.i; if (i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; persist(); render(); } },
+  'cs-add'() { cfg.consents.push({ id: uid(), text: '', detail: '', required: true }); persist(); render(); },
+  'cs-del'(el) { cfg.consents.splice(+el.dataset.i, 1); persist(); render(); },
+  'reset-today'() { confirmBox('오늘 등록된 팀 기록을 모두 삭제할까요? 되돌릴 수 없습니다.', () => { const ids = sessions.map(s => s.id); sessions = []; ids.forEach(id => store.removeSession(id)); render(); toast('삭제했습니다'); }); }
+};
+const BIND = {
+  name(el) { T.name = el.value; updateNext(); },
+  phone(el, e) { T.phone = el.value; if (e.type === 'change') { el.value = fmtPhone(T.phone); T.phone = el.value; } updateNext(); },
+  chk(el) { T.checks[el.dataset.id] = el.checked; updateNext(); },
+  F(el) { F[el.dataset.k] = el.value; },
+  sigreq(el) { cfg.requireSignature = el.checked; persist(); },
+  dayov(el) { cfg.dayOverride = el.value === 'auto' ? null : { date: todayStr(), type: el.value }; persist(); },
+  th(el) { const t = curTheme(), k = el.dataset.k; t[k] = el.type === 'checkbox' ? el.checked : (k === 'min' || k === 'max') ? Math.max(1, parseInt(el.value) || 1) : el.value; persist(); },
+  sl(el) { curTheme().slides[+el.dataset.i][el.dataset.k] = el.value; persist(); },
+  qz(el) { curTheme().quiz[+el.dataset.i][el.dataset.k] = el.value; persist(); },
+  cs(el) { const c = cfg.consents[+el.dataset.i]; if (el.dataset.k === 'required' || el.dataset.k === 'sample') c[el.dataset.k] = el.checked; else c[el.dataset.k] = el.value; persist(); },
+  hint(el) { cfg.hint[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; persist(); },
+  cq(el) { cfg.commonQuiz[+el.dataset.i][el.dataset.k] = el.value; persist(); },
+  pinset(el, e) { if (/^\d{4,8}$/.test(el.value)) { cfg.pin = el.value; persist(); } else if (e.type === 'change') toast('PIN은 숫자 4~8자리입니다'); }
+};
+$app.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; f && f(el, e); });
+const onField = e => { const el = e.target; const f = el.dataset && BIND[el.dataset.bind]; f && f(el, e); };
+$app.addEventListener('input', onField); $app.addEventListener('change', onField);
+$app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') ACT['pin-submit'](); });
+
+/* 상단 ‘러시아워’ 글자를 길게 누르면 직원 화면으로 나가기 (PIN 필요) */
+let holdTimer = null;
+$app.addEventListener('pointerdown', e => {
+  if (!e.target.closest('[data-hold]')) return;
+  holdTimer = setTimeout(() => askPin(() => { T.sid = null; T.step = null; render(); }), 1500);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $app.addEventListener(t, () => clearTimeout(holdTimer)));
+
+/* ---------------- 시작 ---------------- */
+async function boot(saved) {
+  if (saved && saved.T) Object.assign(T, saved.T);
+  store = FIREBASE_CONFIG ? new FirebaseStore(FIREBASE_CONFIG) : new LocalStore();
+  render();
+  try { await store.init(); } catch (e) { $app.innerHTML = '<div class="boot">저장소에 연결하지 못했습니다. 인터넷과 Firebase 설정을 확인해 주세요.</div>'; return; }
+  const seen = new Set(); let first = true;
+  store.onConfig(c => {
+    if (pendingSave) return;
+    if (!c) { cfg = DEFAULT_CONFIG(); store.saveConfig(cfg); } else { cfg = c; if (migrate(cfg)) store.saveConfig(cfg); }
+    readyC = true; softRender();
+  });
+  store.onSessions(list => {
+    sessions = list;
+    const fresh = list.filter(s => s.status === 'done' && !s.ack && !seen.has(s.id));
+    fresh.forEach(s => seen.add(s.id));
+    if (!first && fresh.length && route === 'counter') beep();
+    first = false; readyS = true; softRender();
+  });
+}
+const hot = window.claude && window.claude.hot;
+if (hot) hot.snapshot(() => ({ T: clone(T) }));
+if (hot && hot.ready) hot.ready(d => boot(d)); else boot({});
+</script>
+</body>
+</html>
