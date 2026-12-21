@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>러시아워 입장안내</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#04122a">
 <meta name="claude:search" content="방탈출카페 입장 전에 손님이 태블릿으로 인원과 대표자 정보를 입력하고, 테마별 안내를 한 장씩 확인한 뒤 OX 퀴즈를 맞추면 카운터 화면에 완료 알림이 뜨는 입장안내 웹앱입니다. 태블릿, 카운터, 관리자 세 화면으로 이루어져 있습니다. 네이비와 아이보리 색을 쓰고 가로 태블릿에 맞춰져 있습니다. 체크인 키오스크나 온보딩 안내 앱과 비슷합니다.">
 <style>
 :root{--navy:#0f1b3d;--navy-2:#192a57;--navy-3:#2a4180;--ivory:#f6f1e3;--paper:#fffdf6;--ink:#1c2340;--muted:#6b7490;--line:#ddd6c2;--do:#2e8f5a;--dont:#c9423a;--warn:#b9770e}
@@ -835,6 +839,8 @@ async function boot(saved) {
 const hot = window.claude && window.claude.hot;
 if (hot) hot.snapshot(() => ({ T: clone(T) }));
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot({});
+
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
