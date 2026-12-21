@@ -343,7 +343,7 @@ class FirebaseStore {
     try { await this.db.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
   }
   onConfig(f) { this.db.doc('entryGuide/config').onSnapshot(s => f(s.exists ? s.data() : null)); }
-  onSessions(f) { this.db.collection('entrySessions').where('date', '==', todayStr()).onSnapshot(q => f(q.docs.map(d => this.plain(d.data())))); }
+  onSessions(f) { return this.db.collection('entrySessions').where('date', '==', todayStr()).onSnapshot(q => f(q.docs.map(d => this.plain(d.data())))); }
   plain(d) { delete d.expireAt; return d; }
   async range(a, b) { const q = await this.db.collection('entrySessions').where('date', '>=', a).where('date', '<=', b).get(); return q.docs.map(d => this.plain(d.data())); }
   saveConfig(c) { return this.db.doc('entryGuide/config').set(clone(c)); }
@@ -494,7 +494,7 @@ function viewPickTheme() {
   return `<div class="g"><div class="g-head"><div class="brand" data-hold="exit">러시아워 <small>입장안내</small></div><button class="btn ghost sm" data-act="fs">전체화면</button></div>
   <div class="g-main col"><h2>입장하실 테마를 선택해 주세요</h2><p class="sub">예약하신 테마를 눌러 주세요.</p>
   <div class="themes">${cfg.themes.map(t => `<button class="tcard" data-act="pick-theme" data-id="${t.id}">${esc(t.name)}</button>`).join('')}</div>
-  ${resume.length ? `<h3>안내 진행 중인 팀 (이어하기)</h3><div class="tlist">${resume.map(s => `<button class="trow" data-act="start" data-id="${s.id}"><span class="t">${esc(s.time)}</span><span>${esc(s.themeName)}</span><span>${esc(s.teamName || '')}</span><span></span><span class="st">이어하기 ›</span></button>`).join('')}</div>` : ''}
+  ${resume.length ? `<h3>안내 진행 중인 팀 (이어하기)</h3><div class="tlist">${resume.map(s => `<button class="trow" data-act="start" data-id="${s.id}"><span class="t">${esc(s.time)}</span><span>${esc(s.themeName)}</span><span></span><span></span><span class="st">이어하기 ›</span></button>`).join('')}</div>` : ''}
   </div></div>`;
 }
 function viewPickTime() {
@@ -865,18 +865,36 @@ async function boot(saved) {
     if (!c) { cfg = DEFAULT_CONFIG(); store.saveConfig(cfg); } else { cfg = c; if (migrate(cfg)) store.saveConfig(cfg); }
     readyC = true; softRender();
   });
-  store.onSessions(list => {
+  const onSes = list => {
     sessions = list;
     const fresh = list.filter(s => s.status === 'done' && !s.ack && !seen.has(s.id));
     fresh.forEach(s => seen.add(s.id));
     if (!first && fresh.length && route === 'counter') beep();
     first = false; readyS = true; softRender();
+  };
+  let unsubS = store.onSessions(onSes), subDate = todayStr();
+  /* 날짜가 바뀌면(자정 이후) 새 날짜의 기록을 다시 구독 — 켜 둔 채로 밤을 넘겨도 오늘 팀이 보이도록 */
+  const dayCheck = () => {
+    if (todayStr() === subDate) return;
+    subDate = todayStr();
+    if (store.mode === 'firebase') { try { unsubS && unsubS(); } catch (e) {} sessions = []; first = true; unsubS = store.onSessions(onSes); }
+    else { sessions = store.today(); }
+    softRender();
+  };
+  setInterval(dayCheck, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    dayCheck();
+    if (route === 'tablet') { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} }
   });
 }
 const hot = window.claude && window.claude.hot;
 if (hot) hot.snapshot(() => ({ T: clone(T) }));
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot({});
 
+{ const net = document.createElement('div'); net.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#b3261e;color:#fff;text-align:center;padding:.5rem;font-weight:700;display:none';
+  net.textContent = '⚠ 인터넷 연결이 끊겼습니다. 연결이 돌아오면 자동으로 다시 이어집니다.'; document.body.appendChild(net);
+  const upd = () => { net.style.display = navigator.onLine ? 'none' : 'block'; }; addEventListener('online', upd); addEventListener('offline', upd); upd(); }
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
